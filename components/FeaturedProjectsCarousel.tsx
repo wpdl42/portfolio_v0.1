@@ -5,6 +5,7 @@ import { useCallback, useLayoutEffect, useRef, useState, type KeyboardEvent, typ
 import type { Project } from "@/lib/projects/types"
 import { getProjectDetail } from "@/lib/projects/catalog"
 import { ProjectArtwork } from "@/components/ProjectArtwork"
+import { cancelExploreDetail } from "@/lib/explore-navigation"
 
 type DragState = {
   pointerId: number
@@ -287,6 +288,8 @@ export function FeaturedProjectsCarousel({ projects, expanded = false, initialPr
               onClick={(event) => {
                 if (suppressClickRef.current && event.detail !== 0) {
                   event.preventDefault()
+                  event.stopPropagation()
+                  cancelExploreDetail(event.currentTarget.pathname)
                   suppressClickRef.current = false
                 }
               }}

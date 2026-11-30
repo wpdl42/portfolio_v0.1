@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react"
 
 export const loungeCloseEvent = "portfolio:lounge-before-close"
+export const loungeBackEvent = "portfolio:lounge-back"
 const discardMessage = "작성 중인 내용이 저장되지 않았습니다. 내용을 버리고 이동할까요?"
 
 export function useLoungeNavigationGuard(dirty: boolean, busy: boolean, onBlocked: (message: string) => void) {

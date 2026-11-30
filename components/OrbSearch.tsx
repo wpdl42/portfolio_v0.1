@@ -61,7 +61,7 @@ export function OrbSearch({ query, onQueryChange, onSelect, onOpenChange, onResu
     setSelectedKey(searchIdentity(results[index]))
   }
 
-  return <div ref={wrapRef} className="orb-search-wrap" data-open={open || undefined} data-focused={focused || undefined} onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false) }}>
+  return <div ref={wrapRef} className="orb-search-wrap" data-navigation-content data-open={open || undefined} data-focused={focused || undefined} onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false) }}>
     <form className="orb-search" role="search" onSubmit={(event) => { event.preventDefault(); openSelected() }}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="10.8" cy="10.8" r="7.2" /><path d="m16.2 16.2 5 5" /></svg>
       <input ref={inputRef} role="combobox" aria-label="포트폴리오 검색" aria-autocomplete="list" aria-expanded={open} aria-controls="orb-search-listbox" aria-activedescendant={open && selected ? `result-${selected.id}` : undefined} placeholder="Find something..." value={query} onFocus={() => { setFocused(true); setDismissed(false) }} onChange={(event) => { onQueryChange(event.target.value); setSelectedKey(null); setDismissed(false) }} onKeyDown={handleKeyDown} onCompositionStart={() => { composingRef.current = true; setComposing(true) }} onCompositionEnd={(event) => { composingRef.current = false; setComposing(false); onQueryChange(event.currentTarget.value) }} autoComplete="off" maxLength={160} />

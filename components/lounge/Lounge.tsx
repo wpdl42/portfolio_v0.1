@@ -1,5 +1,5 @@
 "use client"
-import { useEffect, useRef, useState, type FormEvent } from "react"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react"
 import type { GuestbookViewer } from "@/lib/guestbook"
 import { messageError } from "@/lib/guestbook"
 import { loungeTitleError, type LoungeDetail, type LoungePage, type LoungeScope, type LoungeThread } from "@/lib/lounge/types"
@@ -7,7 +7,8 @@ import { LoungeAuth } from "./LoungeAuth"
 import { LoungeCompose, type LoungeDraft } from "./LoungeCompose"
 import { LoungeConversation, loungeListDate as loungeDate } from "./LoungeConversation"
 import { loungeError, loungeRequest, LoungeRequestError } from "./api"
-import { useLoungeNavigationGuard } from "@/hooks/useLoungeNavigationGuard"
+import { loungeBackEvent, useLoungeNavigationGuard } from "@/hooks/useLoungeNavigationGuard"
+import { hasNavigationDialog } from "@/lib/background-navigation"
 
 export function Lounge() {
   const root = useRef<HTMLDivElement>(null)
@@ -64,15 +65,20 @@ export function Lounge() {
     load().then(result => {
       setPage(result)
       listCount.current = result.threads.length
-      if (restoreList.current) requestAnimationFrame(() => {
-        restoreList.current = false
-        const scroller = scrollArea(); if (scroller) scroller.scrollTop = listPosition.current.top
-        const focus = root.current?.querySelector<HTMLElement>(`[data-thread-id="${listPosition.current.id}"]`) ?? root.current?.querySelector<HTMLElement>(".lounge-new")
-        focus?.focus({ preventScroll: true })
-      })
     }).catch(error => { if (!controller.signal.aborted) { setPage({ threads: [], nextCursor: null }); if (error instanceof LoungeRequestError && error.status === 401) { setViewer(null); setAuthFor(null) } setError(loungeError(error)) } }).finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
   }, [screen, scope, query, revision, sessionLoading, viewer])
+
+  // Restore after the loaded list has committed, rather than racing the
+  // loading placeholder from a fetch callback's animation frame.
+  useLayoutEffect(() => {
+    if (screen !== "list" || sessionLoading || loading && !loginRequired || !restoreList.current) return
+    restoreList.current = false
+    const scroller = root.current?.closest<HTMLElement>(".orb-editorial-content")
+    if (scroller) scroller.scrollTop = listPosition.current.top
+    const focus = root.current?.querySelector<HTMLElement>(`[data-thread-id="${listPosition.current.id}"]`) ?? root.current?.querySelector<HTMLElement>(".lounge-new")
+    focus?.focus({ preventScroll: true })
+  }, [screen, sessionLoading, loading, loginRequired, page])
 
   useEffect(() => {
     if (sessionLoading || screen !== "detail" || !threadId) return
@@ -85,23 +91,33 @@ export function Lounge() {
     return () => controller.abort()
   }, [screen, threadId, sessionLoading, revision])
 
-  function url(id: string | null) {
+  const url = useCallback((id: string | null) => {
     const params = new URLSearchParams(location.search)
     params.set("category", "contact"); params.set("view", "partial")
     if (id) params.set("thread", id); else params.delete("thread")
     window.history.pushState(null, "", `/?${params}`)
     rememberUrl()
-  }
+  }, [rememberUrl])
   function openThread(id: string, created = false) {
     listPosition.current = { top: created ? 0 : scrollArea()?.scrollTop ?? 0, id }
     setThreadId(id); setDetail(null); setScreen("detail"); setLoading(true); setError(""); setAuthFor(null); url(id)
     scrollArea()?.scrollTo({ top: 0 })
   }
-  function back(force = false) {
+  const back = useCallback((force = false) => {
     if (!force && !confirmNavigation()) return
+    if (screen === "new") { setDraft({ title: "", body: "", isSecret: false }); draftRequest.current = null }
     if (threadId && listPosition.current.id !== threadId) listPosition.current = { top: 0, id: threadId }
     url(null); setScreen("list"); setThreadId(null); setLoading(true); setAuthFor(null); setError(""); restoreList.current = true
-  }
+  }, [confirmNavigation, screen, threadId, url])
+  useEffect(() => {
+    const previous = (event: Event) => {
+      if (screen === "list" || hasNavigationDialog()) return
+      event.preventDefault()
+      back()
+    }
+    window.addEventListener(loungeBackEvent, previous)
+    return () => window.removeEventListener(loungeBackEvent, previous)
+  }, [screen, back])
   function chooseScope(next: LoungeScope) {
     listCount.current = 0; restoreList.current = false
     setScope(next); setLoading(true); setRevision(value => value + 1); setError(""); setAuthFor(null)
@@ -159,13 +175,17 @@ export function Lounge() {
     })
   }
 
-  return <div className="orb-guestbook lounge" data-screen={screen} ref={root}>
+  return <div className="orb-guestbook lounge" data-screen={screen} ref={root} onKeyDown={event => {
+    if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing || hasNavigationDialog() || screen === "list") return
+    event.preventDefault(); event.stopPropagation()
+    back()
+  }}>
     <header className="lounge-heading"><p className="orb-editorial-eyebrow">LOUNGE</p><h1 id="orb-editorial-title" tabIndex={-1}>{screen === "new" ? "새 이야기를 남겨주세요." : "이야기를 남겨주세요."}</h1>{screen === "list" && <p className="guestbook-intro">질문이나 짧은 인사도 좋아요.</p>}</header>
     {viewer && <div className="guestbook-identity"><p><strong>{viewer.nickname}</strong>{viewer.isOwner && <span className="guestbook-owner">관리자</span>}<span>로 참여 중</span></p>{!viewer.isOwner && <button type="button" disabled={busy} onClick={logout}>로그아웃</button>}</div>}
     {screen === "new" && authFor === "new" && <LoungeAuth onSuccess={authenticated} onCancel={() => { setAuthFor(null); requestAnimationFrame(() => root.current?.querySelector<HTMLElement>("#lounge-title")?.focus()) }} />}
     {error && <p className="guestbook-error" role="alert">{error}</p>}<p className="guestbook-status" role="status" aria-live="polite">{status}</p>
     <div className="lounge-view" key={screen}>
-    {screen === "new" ? <LoungeCompose draft={draft} onChange={setDraft} onSubmit={submit} onCancel={() => { if (!confirmNavigation()) return; setDraft({ title: "", body: "", isSecret: false }); draftRequest.current = null; back(true) }} busy={busy} authenticated={!!viewer} /> : screen === "detail" ? <>
+    {screen === "new" ? <LoungeCompose draft={draft} onChange={setDraft} onSubmit={submit} onCancel={() => back()} busy={busy} authenticated={!!viewer} /> : screen === "detail" ? <>
       {loading || sessionLoading ? <p role="status">대화를 불러오는 중입니다.</p> : detail ? <LoungeConversation key={detail.thread.id} detail={detail} authenticated={!!viewer} onLogin={() => { setViewer(null); setStatus("로그인은 ‘새 이야기’에서 할 수 있어요.") }} onBack={() => back()} onChange={setDetail} onDraftState={setConversationState} onDeleted={() => { setStatus("휴지통으로 이동했습니다."); back(true) }} /> : <div className="lounge-not-found"><h2>{detailMissing ? "이야기를 찾을 수 없습니다." : "대화를 불러오지 못했습니다."}</h2><p>{detailMissing ? "삭제되었거나 읽을 권한이 없는 이야기입니다." : "연결 상태를 확인하고 다시 시도해 주세요."}</p><button type="button" onClick={() => back()}>목록으로</button><button type="button" onClick={() => { setLoading(true); setRevision(value => value + 1) }}>다시 불러오기</button>{!viewer && <p>로그인은 ‘새 이야기’에서 할 수 있어요.</p>}</div>}
     </> : <section className="lounge-list" aria-label="이야기 목록">
       <div className="lounge-list-toolbar"><button type="button" className="lounge-new" onClick={startNew} disabled={busy || sessionLoading}>+ 새 이야기</button><div role="group" aria-label="이야기 범위">{(["public", "mine", ...(viewer?.isOwner ? ["all"] : []), ...(viewer ? ["trash"] : [])] as LoungeScope[]).map(item => <button type="button" key={item} aria-pressed={scope === item} onClick={() => chooseScope(item)} disabled={busy}>{({ public: "공개글", mine: "내 글", all: "전체 글", trash: "휴지통" })[item]}</button>)}</div></div>

@@ -16,7 +16,10 @@ import { OrbEditorialPanel } from "@/components/OrbEditorialPanel"
 import { OrbSearch } from "@/components/OrbSearch"
 import { FluidOrb } from "@/components/FluidOrb"
 import { useSatelliteMotion } from "@/hooks/useSatelliteMotion"
-import { loungeCloseEvent } from "@/hooks/useLoungeNavigationGuard"
+import { loungeBackEvent, loungeCloseEvent } from "@/hooks/useLoungeNavigationGuard"
+import { useBackgroundDismiss } from "@/hooks/useBackgroundDismiss"
+import { blockBackgroundNavigation, hasNavigationDialog, isNavigationBackground } from "@/lib/background-navigation"
+import { rememberExploreList, rememberExploreReturn, restoreExploreList, type ExploreReturn } from "@/lib/explore-navigation"
 import type { Project } from "@/lib/projects/types"
 import {
   categories as navigationSlots,
@@ -92,6 +95,7 @@ export function OrbExperience({
   )
   const [sort, setSort] = useState("Latest")
   const sheetRef = useRef<HTMLElement>(null)
+  const experienceRef = useRef<HTMLDivElement>(null)
   const sheetScrollRef = useRef<HTMLDivElement>(null)
   const wheelGestureRef = useRef({
     lastTime: 0,
@@ -114,6 +118,7 @@ export function OrbExperience({
   const focusPanelRef = useRef(false)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const [searchResultsOpen, setSearchResultsOpen] = useState(false)
+  const restoreFrameRef = useRef(0)
   useSatelliteMotion(
     sceneRef,
     activeCategory,
@@ -130,6 +135,20 @@ export function OrbExperience({
     }
   }, [])
 
+  const restoreListPosition = useCallback((saved: ExploreReturn) => {
+    cancelAnimationFrame(restoreFrameRef.current)
+    let attempts = 0
+    const restore = () => {
+      const list = sheetScrollRef.current
+      if (!list) return
+      list.scrollTop = saved.scrollTop
+      const target = Array.from(list.querySelectorAll<HTMLAnchorElement>('a[href]')).find(anchor => anchor.pathname === saved.focusHref && anchor.getAttribute("aria-hidden") !== "true" && anchor.getClientRects().length)
+      target?.focus({ preventScroll: true })
+      if (++attempts < 6) restoreFrameRef.current = requestAnimationFrame(restore)
+    }
+    restoreFrameRef.current = requestAnimationFrame(restore)
+  }, [])
+
   useEffect(() => {
     if (!initialActive) return
     const params = new URLSearchParams(location.search)
@@ -140,28 +159,23 @@ export function OrbExperience({
     }
     const timer = window.setTimeout(() => {
       try {
-        const saved = JSON.parse(
-          sessionStorage.getItem("orb-explore-return") ?? "null",
-        )
-        if (
-          saved?.category === initialActive &&
-          saved.url === location.pathname + location.search
-        ) {
-          setFilter(saved.filter ?? "All")
+        const saved = restoreExploreList(initialActive, location.pathname + location.search)
+        if (saved) {
+          setFilter(projectFilters.includes(saved.filter ?? "") ? saved.filter! : "All")
           setSort(saved.sort ?? "Latest")
           setTargetProjectId(saved.projectId ?? null)
-          requestAnimationFrame(() => {
-            if (sheetScrollRef.current)
-              sheetScrollRef.current.scrollTop = saved.scrollTop ?? 0
-          })
-        } else if (params.get("filter") === "Experiments")
-          setFilter("Experiments")
+          restoreListPosition(saved)
+        } else {
+          const filter = params.get("filter") ?? "All"
+          setFilter(projectFilters.includes(filter) ? filter : "All")
+          setSort(params.get("sort") === "Oldest" ? "Oldest" : "Latest")
+        }
       } catch {
         /* Navigation works without browser storage. */
       }
     }, 0)
-    return () => clearTimeout(timer)
-  }, [initialActive, initialCategory])
+    return () => { clearTimeout(timer); cancelAnimationFrame(restoreFrameRef.current) }
+  }, [initialActive, initialCategory, restoreListPosition])
 
   const finishClose = useCallback(() => {
     const category = closingCategoryRef.current
@@ -173,6 +187,10 @@ export function OrbExperience({
     setIsClosing(false)
     setHoveredCategory(null)
     setFocusedCategory(null)
+    setFilter("All")
+    setSort("Latest")
+    setTargetProjectId(null)
+    setSearchQuery("")
     restoreFocusRef.current = category
   }, [resetDrag])
 
@@ -206,7 +224,14 @@ export function OrbExperience({
   const closeSheet = useCallback(
     (updateHistory = true) => {
       if (!activeCategory || closingCategoryRef.current) return
+      if (hasNavigationDialog()) return
+      if (updateHistory && activeCategory === "contact" && !window.dispatchEvent(new Event(loungeBackEvent, { cancelable: true }))) return
       if (activeCategory === "contact" && !window.dispatchEvent(new Event(loungeCloseEvent, { cancelable: true }))) return
+      if (updateHistory && activeCategory !== "about" && activeCategory !== "contact") {
+        const card = sheetRef.current?.querySelector<HTMLAnchorElement>('.featured-track .project-card[aria-hidden="false"]')
+        rememberExploreList({ category: activeCategory, url: location.pathname+location.search, filter, sort, scrollTop: sheetScrollRef.current?.scrollTop ?? 0, projectId: Number(card?.pathname.split("/").pop()) || null })
+      }
+      blockBackgroundNavigation()
       closingCategoryRef.current = activeCategory
       setClosingView(sheetState)
       setIsClosing(true)
@@ -218,14 +243,14 @@ export function OrbExperience({
         : 730
       closeTimerRef.current = setTimeout(finishClose, duration)
     },
-    [activeCategory, sheetState, finishClose],
+    [activeCategory, sheetState, finishClose, filter, sort],
   )
 
   useEffect(() => {
     const onEscape = (event: KeyboardEvent) => {
       if (
         event.key === "Escape" &&
-        !event.defaultPrevented &&
+        !event.defaultPrevented && !event.isComposing && !hasNavigationDialog() &&
         activeCategory &&
         sheetState !== "closed"
       ) {
@@ -252,15 +277,16 @@ export function OrbExperience({
       setIsClosing(false)
       setActiveCategory(next)
       setFilter(
-        category === "experiments" || params.get("filter") === "Experiments"
-          ? "Experiments"
-          : "All",
+        category === "experiments" ? "Experiments" : projectFilters.includes(params.get("filter") ?? "") ? params.get("filter")! : "All",
       )
+      setSort(params.get("sort") === "Oldest" ? "Oldest" : "Latest")
       setSheetState(params.get("view") === "expanded" ? "expanded" : "partial")
+      const saved = restoreExploreList(next, location.pathname+location.search)
+      if (saved) { setTargetProjectId(saved.projectId ?? null); restoreListPosition(saved) }
     }
     window.addEventListener("popstate", onPopState)
     return () => window.removeEventListener("popstate", onPopState)
-  }, [closeSheet, resetDrag])
+  }, [closeSheet, resetDrag, restoreListPosition])
 
   useEffect(
     () => () => {
@@ -270,19 +296,21 @@ export function OrbExperience({
   )
 
   const setUrl = useCallback(
-    (category: CategoryId | null, view: SheetState, replace = false) => {
+    (category: CategoryId | null, view: SheetState, replace = false, nextFilter = filter, nextSort = sort) => {
       const params = new URLSearchParams()
       if (category) {
         params.set("category", category)
         params.set("view", view)
-        if (category === "projects" && filter === "Experiments")
-          params.set("filter", "Experiments")
+        if (category === "projects" && nextFilter !== "All") params.set("filter", nextFilter)
+        if (category === "projects" && nextSort !== "Latest") params.set("sort", nextSort)
+        const previous = new URLSearchParams(location.search)
+        if (previous.get("category") === category && previous.has("page")) params.set("page", previous.get("page")!)
       }
       const url = category ? `/?${params}` : "/"
       if (window.location.pathname + window.location.search === url) return
       window.history[replace ? "replaceState" : "pushState"](null, "", url)
     },
-    [filter],
+    [filter, sort],
   )
 
   function openCategory(
@@ -291,6 +319,7 @@ export function OrbExperience({
     focusPanel = false,
     nextFilter = "All",
   ) {
+    blockBackgroundNavigation()
     restoreFocusRef.current = null
     focusPanelRef.current = focusPanel
     if (closeTimerRef.current) clearTimeout(closeTimerRef.current)
@@ -302,16 +331,9 @@ export function OrbExperience({
     setSheetState("partial")
     setSearchQuery("")
     setFilter(nextFilter)
+    setSort("Latest")
     sheetScrollRef.current?.scrollTo({ top: 0 })
-    setUrl(category, "partial")
-    if (nextFilter === "Experiments")
-      window.history.replaceState(
-        null,
-        "",
-        `/?category=projects&view=partial&filter=Experiments`,
-      )
-    else if (category === "projects")
-      window.history.replaceState(null, "", "/?category=projects&view=partial")
+    setUrl(category, "partial", false, nextFilter, "Latest")
   }
 
   const changeSheet = useCallback(
@@ -392,7 +414,8 @@ export function OrbExperience({
 
   useEffect(() => {
     const sheet = sheetRef.current
-    if (!sheet || !activeCategory || editorial || sheetState === "closed")
+    const experience = experienceRef.current
+    if (!sheet || !experience || !activeCategory || editorial || sheetState === "closed")
       return
 
     const onWheel = (event: WheelEvent) => {
@@ -400,9 +423,16 @@ export function OrbExperience({
         event.ctrlKey ||
         Math.abs(event.deltaX) > Math.abs(event.deltaY) ||
         !event.deltaY ||
-        dragRef.current
+        dragRef.current || hasNavigationDialog()
       )
         return
+      const target = event.target
+      if (!(target instanceof Element)) return
+      const insideSheet = sheet.contains(target)
+      // The panel moves away from a stationary pointer when it collapses.
+      // Keep receiving the next gesture on the exposed background/Orb too.
+      if (!insideSheet && !isNavigationBackground(target, experience)) return
+      if (target.closest('input,textarea,select,[contenteditable="true"]')) return
       const now = performance.now()
       const gesture = wheelGestureRef.current
       const direction = Math.sign(event.deltaY)
@@ -414,7 +444,7 @@ export function OrbExperience({
       gesture.direction = direction
 
       // Let inner content scroll normally before moving the sheet itself.
-      if (direction < 0 && (sheetScrollRef.current?.scrollTop ?? 0) > 1) {
+      if (insideSheet && direction < 0 && (sheetScrollRef.current?.scrollTop ?? 0) > 1) {
         gesture.distance = 0
         return
       }
@@ -438,12 +468,14 @@ export function OrbExperience({
       else closeSheet()
     }
 
-    // React delegates wheel listeners passively; this listener must consume a snap.
-    sheet.addEventListener("wheel", onWheel, { passive: false })
-    return () => sheet.removeEventListener("wheel", onWheel)
+    // React delegates wheel listeners passively; use the shared frame so a
+    // collapse does not move the listening surface away from the pointer.
+    experience.addEventListener("wheel", onWheel, { passive: false })
+    return () => experience.removeEventListener("wheel", onWheel)
   }, [activeCategory, editorial, sheetState, changeSheet, closeSheet])
 
   const selected = categories.find((category) => category.id === activeCategory)
+  const background = useBackgroundDismiss(() => closeSheet(), !!activeCategory && sheetState !== "closed" && !isClosing && !editorial)
   const displayedView = isClosing ? closingView : sheetState
   const filteredProjects = useMemo(
     () => projects.filter((project) => matchesProjectFilter(project, filter)),
@@ -457,16 +489,13 @@ export function OrbExperience({
 
   return (
     <div
+      ref={experienceRef}
       className={`orb-experience orb-state-${sheetState} orb-mode-${activeCategory ?? "home"}`}
       data-category={activeCategory ?? undefined}
       data-closing={isClosing || undefined}
-      onKeyDown={(event) => {
-        if (event.key === "Escape" && !event.defaultPrevented && sheetState !== "closed") {
-          event.preventDefault()
-          closeSheet()
-        }
-      }}
+      {...background}
     >
+      <div className="orb-navigation-background" data-navigation-background aria-hidden="true" />
       <Link
         className="orb-wordmark"
         href="/"
@@ -483,7 +512,7 @@ export function OrbExperience({
       >
         /J
       </Link>
-      <div className="orb-identity">
+      <div className="orb-identity" data-navigation-content>
         <p>{content.about.homeName}</p>
         <span>{content.about.homeRole}</span>
       </div>
@@ -491,6 +520,7 @@ export function OrbExperience({
       <div
         className="orb-scene"
         ref={sceneRef}
+        data-navigation-background
         inert={sheetState === "expanded" || editorial}
         aria-hidden={sheetState === "expanded" || editorial}
       >
@@ -580,14 +610,13 @@ export function OrbExperience({
           onSelect={(result) => {
             if (result.noteId) {
               try {
-                sessionStorage.setItem(
-                  "orb-explore-return",
-                  JSON.stringify({
+                rememberExploreReturn({
                     category: "notes",
                     url: "/?category=notes&view=expanded",
                     scrollTop: 0,
-                  }),
-                )
+                    focusHref: `/notes/${result.noteId}`,
+                    detailPath: `/notes/${result.noteId}`,
+                })
               } catch {}
               router.push(`/notes/${result.noteId}`)
             } else
@@ -609,7 +638,11 @@ export function OrbExperience({
         aria-label={activeCategory ? undefined : "콘텐츠 패널"}
         aria-hidden={sheetState === "closed" || editorial}
         inert={sheetState === "closed" || editorial}
+        data-navigation-content
         onClickCapture={(event) => {
+          // Save before Next Link dispatches its navigation. Writing history in
+          // the bubble phase would supersede the pending route with the old URL.
+          if (!activeCategory || event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
           const anchor = (event.target as Element).closest<HTMLAnchorElement>(
             'a[href^="/projects/"],a[href^="/notes/"]',
           )
@@ -619,9 +652,7 @@ export function OrbExperience({
               '.featured-track .project-card[aria-hidden="false"]',
             )
           try {
-            sessionStorage.setItem(
-              "orb-explore-return",
-              JSON.stringify({
+            rememberExploreReturn({
                 category: activeCategory,
                 url: location.pathname + location.search,
                 filter,
@@ -629,8 +660,9 @@ export function OrbExperience({
                 scrollTop: sheetScrollRef.current?.scrollTop ?? 0,
                 projectId:
                   Number(firstVisible?.pathname.split("/").pop()) || null,
-              }),
-            )
+                focusHref: anchor.pathname,
+                detailPath: anchor.pathname,
+            })
           } catch {}
         }}
         onTransitionEnd={(event) => {
@@ -705,8 +737,9 @@ export function OrbExperience({
                       onClick={() => {
                         setFilter(value)
                         const params = new URLSearchParams(location.search)
-                        if (value === "Experiments") params.set("filter", value)
+                        if (value !== "All") params.set("filter", value)
                         else params.delete("filter")
+                        params.delete("page")
                         window.history.replaceState(null, "", `/?${params}`)
                       }}
                     >
@@ -718,7 +751,14 @@ export function OrbExperience({
                   정렬{" "}
                   <select
                     value={sort}
-                    onChange={(event) => setSort(event.target.value)}
+                    onChange={(event) => {
+                      setSort(event.target.value)
+                      const params = new URLSearchParams(location.search)
+                      if (event.target.value !== "Latest") params.set("sort", event.target.value)
+                      else params.delete("sort")
+                      params.delete("page")
+                      window.history.replaceState(null, "", `/?${params}`)
+                    }}
                   >
                     <option value="Latest">오래된 순</option>
                     <option value="Oldest">최신순</option>
