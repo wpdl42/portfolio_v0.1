@@ -187,11 +187,11 @@ async function checkBrowser({project}) {
   }
   await goto(base); await wait('!!document.querySelector(".orb-search input")')
   const currentProjectTitle=(await db.collection('projects').findOne({id:Number(project.key)})).title
-  await fill('.orb-search input',currentProjectTitle); await wait('document.querySelectorAll("[role=option]").length>0')
+  await fill('.orb-search input',currentProjectTitle); await wait('document.querySelector("[role=listbox]")?.getAttribute("aria-busy")==="false"&&document.querySelectorAll("[role=option]").length>0')
   assert.ok(await evaluate(`[...document.querySelectorAll('[role=option]')].some(n=>n.textContent.includes(${JSON.stringify(currentProjectTitle)}))`))
   await press('ArrowDown'); assert.ok(await evaluate('!!document.querySelector(".orb-search input").getAttribute("aria-activedescendant")'))
   await press('Escape'); assert.equal(await evaluate('document.querySelector(".orb-search input").getAttribute("aria-expanded")'),'false')
-  await fill('.orb-search input','java'); await wait('document.querySelectorAll("[role=option]").length>0'); assert.ok(await evaluate('document.querySelector("[role=option]").textContent.includes("Java 학사관리 시스템")'))
+  await fill('.orb-search input','Java 학사'); await wait('document.querySelector("[role=listbox]")?.getAttribute("aria-busy")==="false"&&document.querySelectorAll("[role=option]").length>0'); assert.ok(await evaluate('document.querySelector("[role=option]").textContent.includes("Java 학사관리 시스템")'))
   await press('Enter'); await pause(850); assert.ok(await evaluate('location.pathname.startsWith("/projects/")||new URLSearchParams(location.search).get("category")==="projects"'))
   await goto(base); await click('#category-projects'); await click('#category-skills'); await click('#category-journey'); await pause(850)
   assert.equal(await evaluate('new URLSearchParams(location.search).get("category")'),'journey')

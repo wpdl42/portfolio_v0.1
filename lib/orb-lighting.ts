@@ -1,4 +1,4 @@
-import { categories, searchPortfolio, type CategoryId, type Category } from "@/lib/orb-content"
+import { categories, searchPortfolio, type CategoryId, type Category, type SearchItem } from "@/lib/orb-content"
 import type { PortfolioContent } from "@/lib/cms/types"
 import type { Project } from "@/lib/projects/types"
 
@@ -35,11 +35,11 @@ export function blendLightColors(from: LightColor, to: LightColor, amount: numbe
 }
 
 // One priority rule for both the WebGL material and its static fallback.
-export function resolveOrbLighting(interaction: CategoryId | null, selected: CategoryId | null, query: string, catalog?: Project[], content?: PortfolioContent): OrbLighting {
+export function resolveOrbLighting(interaction: CategoryId | null, selected: CategoryId | null, query: string, catalog?: Project[], content?: PortfolioContent, results?: SearchItem[]): OrbLighting {
   const palette = content?.categories
   if (interaction) return { category: interaction, source: "interaction", palette }
   if (selected) return { category: selected, source: "selection", palette }
-  const match = searchPortfolio(query, catalog, content).find(item => item.kind !== "admin")
+  const match = (results ?? searchPortfolio(query, catalog, content)).find(item => item.kind !== "admin")
   return match ? { category: match.category, source: "search", palette } : { category: null, source: "default", palette }
 }
 

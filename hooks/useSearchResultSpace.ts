@@ -3,7 +3,7 @@
 import { useLayoutEffect, type RefObject } from "react"
 
 // Measure only on open/content/viewport changes, never on the orbital render loop.
-export function useSearchResultSpace(wrapRef: RefObject<HTMLDivElement | null>, listRef: RefObject<HTMLDivElement | null>, open: boolean, query: string) {
+export function useSearchResultSpace(wrapRef: RefObject<HTMLDivElement | null>, listRef: RefObject<HTMLDivElement | null>, open: boolean, query: string, contentKey = "") {
   useLayoutEffect(() => {
     const wrap = wrapRef.current
     const list = listRef.current
@@ -20,21 +20,28 @@ export function useSearchResultSpace(wrapRef: RefObject<HTMLDivElement | null>, 
       const viewTop = viewport?.offsetTop ?? 0
       const viewBottom = viewTop + (viewport?.height ?? innerHeight)
       const start = search.bottom + 8 * scale
+      const lowerEdges = nodes.map(node => node.getBoundingClientRect())
+        .filter(rect => rect.bottom > search.bottom && rect.left < search.right && rect.right > search.left)
+        .map(rect => rect.top - 20)
+      const available = Math.max(0, Math.min(viewBottom - 16, ...lowerEdges) - start)
+      list!.style.removeProperty("padding")
       const style = getComputedStyle(list!)
-      const chrome = (parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) + parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth)) * scale
       const rows = Array.from(list!.querySelectorAll<HTMLElement>("[role=option]"))
+      const message = list!.querySelector<HTMLElement>("[role=status]")
+      let chrome = (parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) + parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth) + (rows.length ? message?.offsetHeight ?? 0 : 0)) * scale
       delete list!.dataset.compact
-      let heights = rows.length ? rows.map(row => row.offsetHeight * scale) : [list!.querySelector<HTMLElement>("[role=status]")!.offsetHeight * scale]
+      let heights = rows.length ? rows.map(row => row.offsetHeight * scale) : [(message?.offsetHeight ?? 0) * scale]
       const minimumRows = Math.min(3, heights.length)
-      if (start + chrome + heights.slice(0, minimumRows).reduce((sum, height) => sum + height, 0) > viewBottom - 16) {
+      if (chrome + heights.slice(0, minimumRows).reduce((sum, height) => sum + height, 0) > available) {
         list!.dataset.compact = "true"
         if (rows.length) heights = rows.map(row => row.offsetHeight * scale)
       }
-      const minimumEnd = start + chrome + heights.slice(0, minimumRows).reduce((sum, height) => sum + height, 0)
-      const lowerEdges = nodes.map(node => node.getBoundingClientRect()).filter(rect => rect.bottom > search.bottom).map(rect => rect.top - 20)
-      // Keep satellites in place. The first three results take priority over
-      // the preferred satellite clearance; extra rows still use available space.
-      const available = Math.max(0, Math.min(viewBottom - 16, Math.max(minimumEnd, Math.min(...lowerEdges))) - start)
+      // Prefer three rows without extending into satellites. Tight padding keeps
+      // one complete compact option usable when the available space is narrow.
+      if (rows.length && chrome + heights[0] > available) {
+        list!.style.padding = "2px"
+        chrome -= 8 * scale
+      }
       let used = chrome
       let count = 0
       for (const height of heights) {
@@ -43,7 +50,7 @@ export function useSearchResultSpace(wrapRef: RefObject<HTMLDivElement | null>, 
         count++
       }
       // All ranked results stay in the list; this is the number visible before scrolling.
-      list!.style.maxHeight = `${Math.max(chrome + heights[0], used) / scale}px`
+      list!.style.maxHeight = `${Math.max(1, count ? used : available) / scale}px`
       list!.dataset.visibleCount = `${count}`
       list!.dataset.availableHeight = `${available / scale}`
       const selected = list!.querySelector<HTMLElement>('[aria-selected="true"]')
@@ -69,5 +76,5 @@ export function useSearchResultSpace(wrapRef: RefObject<HTMLDivElement | null>, 
       window.visualViewport?.removeEventListener("resize", schedule)
       window.visualViewport?.removeEventListener("scroll", schedule)
     }
-  }, [open, query, wrapRef, listRef])
+  }, [open, query, contentKey, wrapRef, listRef])
 }

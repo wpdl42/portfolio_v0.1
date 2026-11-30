@@ -20,9 +20,10 @@ import { loungeCloseEvent } from "@/hooks/useLoungeNavigationGuard"
 import type { Project } from "@/lib/projects/types"
 import {
   categories as navigationSlots,
-  matchesCategory,
+  normalizeSearch,
   parseCategory,
   type CategoryId,
+  type SearchItem,
 } from "@/lib/orb-content"
 import type { PortfolioContent } from "@/lib/cms/types"
 import { resolveOrbLighting } from "@/lib/orb-lighting"
@@ -59,6 +60,9 @@ export function OrbExperience({
   const [isClosing, setIsClosing] = useState(false)
   const [closingView, setClosingView] = useState<SheetState>("partial")
   const [searchQuery, setSearchQuery] = useState("")
+  const [searchMatches, setSearchMatches] = useState<{ query: string; items: SearchItem[] }>({ query: "", items: [] })
+  const handleSearchResults = useCallback((query: string, items: SearchItem[]) => setSearchMatches({ query: normalizeSearch(query), items }), [])
+  const currentSearchMatches = searchMatches.query === normalizeSearch(searchQuery) ? searchMatches.items : undefined
   const [hoveredCategory, setHoveredCategory] = useState<CategoryId | null>(
     null,
   )
@@ -78,8 +82,9 @@ export function OrbExperience({
         searchQuery,
         projects,
         content,
+        currentSearchMatches,
       ),
-    [interactionCategory, activeCategory, searchQuery, projects, content],
+    [interactionCategory, activeCategory, searchQuery, projects, content, currentSearchMatches],
   )
   const [targetProjectId, setTargetProjectId] = useState<number | null>(null)
   const [filter, setFilter] = useState(
@@ -524,7 +529,7 @@ export function OrbExperience({
             aria-pressed={activeCategory === category.id}
             data-glowing={
               sheetState === "closed" &&
-              matchesCategory(searchQuery, category, projects, content)
+              !!currentSearchMatches?.some(item => item.kind !== "admin" && item.category === category.id)
                 ? "true"
                 : undefined
             }
@@ -568,7 +573,7 @@ export function OrbExperience({
         ))}
         <OrbSearch
           content={content}
-          projects={projects}
+          onResultsChange={handleSearchResults}
           onOpenChange={setSearchResultsOpen}
           query={searchQuery}
           onQueryChange={setSearchQuery}

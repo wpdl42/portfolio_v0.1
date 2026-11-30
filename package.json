@@ -8,6 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test:ui": "node scripts/verify-orb.mjs",
+    "test:search": "node --test scripts/tests/search.test.mjs",
+    "test:search-ui": "node scripts/verify-search.mjs",
     "seed:reown": "node scripts/seed-reown.mjs",
     "migrate:content": "node scripts/migrate-content.mjs",
     "migrate:lounge": "node scripts/migrate-lounge.mjs",

@@ -96,7 +96,7 @@ async function press(key) {
 async function typeSearch(text) {
   await evaluate('document.querySelector(".orb-search input").focus()')
   await send("Input.insertText", { text })
-  await pause(100)
+  await waitFor('!document.querySelector("[role=listbox]") || document.querySelector("[role=listbox]").getAttribute("aria-busy") !== "true"',15000)
 }
 
 async function checkSearch() {
@@ -1130,7 +1130,7 @@ async function checkCategoryModes() {
   }
   await navigate()
   await typeSearch('java')
-  assert.equal(await evaluate('document.querySelector("[role=option]").id'),'result-project-2')
+  assert.equal(await evaluate('document.querySelector("[role=option]").id'),'result-skill-java')
   await navigate('?category=contact&view=partial')
   await pause(750)
   await realClick('.orb-editorial-dim',.1,.5)
