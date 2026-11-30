@@ -8,6 +8,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useTransition,
   type CSSProperties,
   type PointerEvent,
 } from "react"
@@ -15,10 +16,12 @@ import { CategoryContent } from "@/components/CategoryContent"
 import { OrbEditorialPanel } from "@/components/OrbEditorialPanel"
 import { OrbSearch } from "@/components/OrbSearch"
 import { FluidOrb } from "@/components/FluidOrb"
+import { OrbEntrance } from "@/components/OrbEntrance"
+import { useOrbEntrance } from "@/hooks/useOrbEntrance"
 import { useSatelliteMotion } from "@/hooks/useSatelliteMotion"
 import { loungeBackEvent, loungeCloseEvent } from "@/hooks/useLoungeNavigationGuard"
 import { useBackgroundDismiss } from "@/hooks/useBackgroundDismiss"
-import { blockBackgroundNavigation, hasNavigationDialog, isNavigationBackground } from "@/lib/background-navigation"
+import { backgroundNavigationBlocked, blockBackgroundNavigation, hasNavigationDialog, isNavigationBackground } from "@/lib/background-navigation"
 import { rememberExploreList, rememberExploreReturn, restoreExploreList, type ExploreReturn } from "@/lib/explore-navigation"
 import type { Project } from "@/lib/projects/types"
 import {
@@ -50,6 +53,10 @@ export function OrbExperience({
   const router = useRouter()
   const categories = content.categories
   const initialActive = parseCategory(initialCategory)
+  const [refreshingContent, refreshContent] = useTransition()
+  const entranceMainRef = useRef<HTMLDivElement>(null)
+  const retryEntranceContent = useCallback(() => refreshContent(() => router.refresh()), [router])
+  const entrance = useOrbEntrance({ bypass: !!initialActive, contentReady: content.status !== "unavailable", refreshing: refreshingContent, onRetry: retryEntranceContent, mainRef: entranceMainRef })
   const [activeCategory, setActiveCategory] = useState<CategoryId | null>(
     initialActive,
   )
@@ -122,7 +129,7 @@ export function OrbExperience({
   useSatelliteMotion(
     sceneRef,
     activeCategory,
-    sheetState !== "expanded",
+    sheetState !== "expanded" && !entrance.active,
     searchResultsOpen,
     categories.map((category) => category.id).join(","),
   )
@@ -474,6 +481,30 @@ export function OrbExperience({
     return () => experience.removeEventListener("wheel", onWheel)
   }, [activeCategory, editorial, sheetState, changeSheet, closeSheet])
 
+  const retreatToEntrance = entrance.retreat
+  useEffect(() => {
+    const experience = experienceRef.current
+    if (!experience || entrance.active || activeCategory || sheetState !== "closed" || isClosing || searchResultsOpen) return
+    let distance = 0, lastTime = 0
+    const onWheel = (event: WheelEvent) => {
+      if (event.ctrlKey || event.deltaY <= 0 || Math.abs(event.deltaX) > Math.abs(event.deltaY) ||
+        hasNavigationDialog() || backgroundNavigationBlocked() || !isNavigationBackground(event.target, experience)) return
+      event.preventDefault()
+      const now = performance.now()
+      if (now - lastTime > 200) distance = 0
+      lastTime = now
+      distance += event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? experience.clientHeight : 1)
+      if (distance < 24) return
+      setHoveredCategory(null)
+      setFocusedCategory(null)
+      setSearchQuery("")
+      setSearchMatches({ query: "", items: [] })
+      retreatToEntrance()
+    }
+    experience.addEventListener("wheel", onWheel, { passive: false })
+    return () => experience.removeEventListener("wheel", onWheel)
+  }, [entrance.active, activeCategory, sheetState, isClosing, searchResultsOpen, retreatToEntrance])
+
   const selected = categories.find((category) => category.id === activeCategory)
   const background = useBackgroundDismiss(() => closeSheet(), !!activeCategory && sheetState !== "closed" && !isClosing && !editorial)
   const displayedView = isClosing ? closingView : sheetState
@@ -493,8 +524,11 @@ export function OrbExperience({
       className={`orb-experience orb-state-${sheetState} orb-mode-${activeCategory ?? "home"}`}
       data-category={activeCategory ?? undefined}
       data-closing={isClosing || undefined}
+      data-entrance={entrance.active ? entrance.phase : undefined}
+      data-entrance-quiet={entrance.active && entrance.quiet || undefined}
       {...background}
     >
+      <div className="orb-main-content" ref={entranceMainRef} tabIndex={-1} role="region" aria-label="포트폴리오 메인 공간" inert={entrance.active} aria-hidden={entrance.active || undefined}>
       <div className="orb-navigation-background" data-navigation-background aria-hidden="true" />
       <Link
         className="orb-wordmark"
@@ -544,11 +578,15 @@ export function OrbExperience({
           <i />
         </div>
         <div className="orb-sphere" aria-hidden="true">
+          <div className="orb-flight-orb">
           <FluidOrb
-            active={editorial || sheetState !== "expanded"}
-            interactive={!editorial}
+            key={entrance.attempt}
+            active={!entrance.active && (editorial || sheetState !== "expanded") || entrance.phase === "approach" || entrance.phase === "arrive" || entrance.phase === "depart"}
+            interactive={!editorial && !entrance.active}
             lighting={lighting}
+            onResource={entrance.reportOrb}
           />
+          </div>
         </div>
         {categories.map((category, slot) => (
           <button
@@ -598,7 +636,7 @@ export function OrbExperience({
             }
           >
             <span className="orb-node-dot" />
-            {category.label}
+            <span className="orb-node-label">{category.label}</span>
           </button>
         ))}
         <OrbSearch
@@ -826,6 +864,8 @@ export function OrbExperience({
           onClose={() => closeSheet()}
         />
       )}
+      </div>
+      {entrance.active && <OrbEntrance phase={entrance.phase} prepared={entrance.prepared} error={entrance.error} onStart={entrance.start} onRetry={entrance.retry} />}
     </div>
   )
 }

@@ -5,6 +5,7 @@ import { createFluidRenderer } from "@/lib/fluid-orb"
 import { blendLightColors, categoryLight, orbHoverLight, resolveOrbLightSource, type OrbLighting, type OrbLightValues } from "@/lib/orb-lighting"
 import { categories } from "@/lib/orb-content"
 import { idleSurface, intersectOrbSurface, pointerProximity, proximityColor, proximitySurfacePoint, type OrbPointerInput, type Vec3 } from "@/lib/orb-surface"
+import type { OrbResourceState } from "@/lib/orb-entrance"
 
 type Fade = { value: number; from: number; to: number; start: number; duration: number }
 const fade = (): Fade => ({ value: 0, from: 0, to: 0, start: 0, duration: 0 })
@@ -22,7 +23,7 @@ function targetFade(item: Fade, value: number, now: number, duration: number, fo
   if (item.to !== value || force && item.value !== value) { item.from = item.value; item.to = value; item.start = now; item.duration = duration }
 }
 
-export function FluidOrb({ active, lighting, interactive = true }: { active: boolean; lighting: OrbLighting; interactive?: boolean }) {
+export function FluidOrb({ active, lighting, interactive = true, onResource }: { active: boolean; lighting: OrbLighting; interactive?: boolean; onResource?: (state: OrbResourceState) => void }) {
   const rootRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const glowRef = useRef<HTMLDivElement>(null)
@@ -31,6 +32,8 @@ export function FluidOrb({ active, lighting, interactive = true }: { active: boo
   const wakeRef = useRef<(() => void) | null>(null)
   const lightRef = useRef(lighting)
   const updateLightRef = useRef<((target: OrbLighting) => void) | null>(null)
+  const resourceRef = useRef(onResource)
+  useEffect(() => { resourceRef.current = onResource }, [onResource])
 
   useEffect(() => { activeRef.current = active; wakeRef.current?.() }, [active])
   useEffect(() => { interactiveRef.current = interactive; wakeRef.current?.() }, [interactive])
@@ -43,7 +46,10 @@ export function FluidOrb({ active, lighting, interactive = true }: { active: boo
     const categoryNodes = categories.map((category) => ({ id: category.id, element: document.getElementById(`category-${category.id}`) }))
     const compact = window.matchMedia("(max-width: 768px)").matches
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)")
-    const renderer = createFluidRenderer(canvas, compact, (reason) => { root.dataset.fallbackReason = reason })
+    let renderer: ReturnType<typeof createFluidRenderer> = null
+    try { renderer = createFluidRenderer(canvas, compact, (reason) => { root.dataset.fallbackReason = reason }) }
+    catch { root.dataset.fallbackReason = "WebGL unavailable" }
+    root.dataset.resource = "pending"
     let frame = 0
     let lastTime = 0
     let elapsed = 0
@@ -222,8 +228,13 @@ export function FluidOrb({ active, lighting, interactive = true }: { active: boo
         root!.style.setProperty("--surface-tilt-y", `${smoothX * 4.3}deg`)
       }
       if (renderer && loaded && !lost) {
-        renderer.draw(elapsed, smoothX, smoothY, light, surface)
-        if (root!.dataset.renderer !== "webgl") root!.dataset.renderer = "webgl"
+        try {
+          renderer.draw(elapsed, smoothX, smoothY, light, surface)
+          if (root!.dataset.renderer !== "webgl") root!.dataset.renderer = "webgl"
+        } catch {
+          lost = true; root!.dataset.renderer = "fallback"; root!.dataset.resource = "fallback"
+          resourceRef.current?.("fallback")
+        }
       }
     }
 
@@ -273,6 +284,7 @@ export function FluidOrb({ active, lighting, interactive = true }: { active: boo
       event.preventDefault()
       lost = true
       root!.dataset.renderer = "fallback"
+      if (loaded) { root!.dataset.resource = "fallback"; resourceRef.current?.("fallback") }
       wake()
     }
 
@@ -291,9 +303,27 @@ export function FluidOrb({ active, lighting, interactive = true }: { active: boo
     function onPointerOut(event: PointerEvent) { if (!event.relatedTarget) onPointerLeave() }
 
     const image = new Image()
-    image.onload = () => { if (disposed || lost || !renderer) return; renderer.loadImage(image); loaded = true; wake() }
-    image.onerror = () => { lost = true; root.dataset.renderer = "fallback"; wake() }
-    if (renderer) image.src = "/images/iridescent-orb.png"
+    image.onload = async () => {
+      try {
+        await image.decode()
+        if (disposed) return
+        if (renderer && !lost) {
+          try { renderer.loadImage(image) } catch { lost = true; root.dataset.renderer = "fallback" }
+        }
+        loaded = true
+        // Warm the actual main canvas once, even while the entry screen pauses
+        // its render loop. Readiness includes decoding, texture upload and draw.
+        draw()
+        const state = renderer && !lost ? "ready" : "fallback"
+        root.dataset.resource = state
+        resourceRef.current?.(state)
+        wake()
+      } catch {
+        if (!disposed) { lost = true; root.dataset.resource = "error"; root.dataset.renderer = "fallback"; resourceRef.current?.("error"); wake() }
+      }
+    }
+    image.onerror = () => { if (disposed) return; lost = true; root.dataset.renderer = "fallback"; root.dataset.resource = "error"; resourceRef.current?.("error"); wake() }
+    image.src = "/images/iridescent-orb.png"
     const observer = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; wake() })
     observer.observe(root)
     const resize = new ResizeObserver(wake)

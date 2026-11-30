@@ -160,7 +160,7 @@ try {
   assert.equal(first.threads.length, 20); assert.ok(second.threads.length > 0)
   assert.equal(new Set([...first.threads, ...second.threads].map(thread => thread.id)).size, first.threads.length + second.threads.length)
 
-  browser = await openTestBrowser()
+  browser = await openTestBrowser({ skipEntrance: true })
   await browser.goto(`${base}/?category=contact&view=partial`)
   await browser.wait('document.querySelectorAll(".lounge-thread").length > 0')
   assert.equal(await browser.evaluate('document.querySelector("#category-contact").textContent.trim()'), 'Lounge')

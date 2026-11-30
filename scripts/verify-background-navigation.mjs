@@ -22,7 +22,7 @@ try {
   server.stdout.on('data',chunk=>{if(String(chunk).includes('Ready'))ready=true})
   for(let i=0;i<100&&!ready&&server.exitCode===null;i++)await pause(100)
   assert.ok(ready,'Verification server must own port 3008')
-  b=await openTestBrowser()
+  b=await openTestBrowser({ skipEntrance: true })
   const {evaluate,wait,send,press,fill}=b
   const mouse=async(x,y)=>{
     await send('Input.dispatchMouseEvent',{type:'mouseMoved',x,y})

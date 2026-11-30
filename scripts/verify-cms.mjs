@@ -108,7 +108,7 @@ async function checkApi() {
   return {project,originals}
 }
 async function checkBrowser({project}) {
-  browser=await openTestBrowser()
+  browser=await openTestBrowser({ skipEntrance: true })
   const {goto,wait,evaluate,fill,click,press,viewport,send}=browser
   await goto(`${base}/admin/projects`); await wait('!!document.querySelector(".cms-login")')
   const password='input[type=password]'

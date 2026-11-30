@@ -62,7 +62,7 @@ export async function checkSoftDeletion({ base, api, list, save, db, testCode, r
   await restore('projects',(await trash()).find(item=>item.kind==='projects'&&item.key==='1'))
   console.log('PASS soft-delete API: four targets, protected About/Contact/categories, authentication/CSRF/IDs/conflicts, tombstones, restore, migration preservation')
 
-  const browser=await openTestBrowser()
+  const browser=await openTestBrowser({ skipEntrance: true })
   try {
     const {goto,wait,fill,click,press,evaluate,send,viewport}=browser
     await goto(base);await wait('!!document.querySelector(".orb-search input")')

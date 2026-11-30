@@ -39,6 +39,7 @@ async function connect() {
     else resolve(message.result)
   }
   await send("Page.enable")
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: "try{sessionStorage.setItem('portfolio:orb-entered','1')}catch{}" })
   await send("Runtime.enable")
   await send("Emulation.setFocusEmulationEnabled", { enabled: true })
   await viewport(1440, 900)

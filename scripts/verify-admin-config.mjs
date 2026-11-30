@@ -13,7 +13,7 @@ try {
   let ready=false
   for(let i=0;i<100;i++) {try {if((await fetch(`${base}/api/admin/session`)).ok){ready=true;break}}catch{} await pause(200)}
   assert.ok(ready,'Real configuration server did not start')
-  browser=await openTestBrowser()
+  browser=await openTestBrowser({ skipEntrance: true })
   await browser.goto(base); await browser.wait('!!document.querySelector(".orb-experience")')
   assert.equal(await browser.evaluate('!!document.querySelector(".cms-home-tools")'),false)
   assert.equal(await browser.evaluate('!!document.querySelector(".cms-load-notice")'),false)

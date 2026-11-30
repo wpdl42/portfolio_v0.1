@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { openTestBrowser, pause } from './helpers/browser.mjs'
 
 const base = process.env.PORTFOLIO_TEST_URL ?? 'http://localhost:3000/'
-const browser = await openTestBrowser()
+const browser = await openTestBrowser({ skipEntrance: true })
 
 async function dragHandle(distance, verify, touch) {
   const point = await browser.evaluate(`(() => {

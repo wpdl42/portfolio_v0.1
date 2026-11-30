@@ -63,7 +63,7 @@ try {
   for(const query of ['PRIVATE_SEARCH_SENTINEL','DELETED_SEARCH_SENTINEL','SECRET_SEARCH_SENTINEL'])for(const auth of ['',cookie])assert.deepEqual(await search(query,auth),[],query)
   console.log('PASS MongoDB search: short/exact/alias/multiword/Unicode, dedup, distinct same-title records, literal regex, no-store, private/deleted/secret exclusion even for administrators')
 
-  browser=await openTestBrowser()
+  browser=await openTestBrowser({ skipEntrance: true })
   const {evaluate,wait,fill,press,click}=browser
   await browser.goto(base)
   await wait('!!document.querySelector("[role=combobox]")')

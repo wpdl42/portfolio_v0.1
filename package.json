@@ -12,6 +12,7 @@
     "test:search-ui": "node scripts/verify-search.mjs",
     "test:navigation": "node --test scripts/tests/explore-navigation.test.mjs",
     "test:navigation-ui": "node scripts/verify-background-navigation.mjs",
+    "test:entrance": "node scripts/verify-entrance.mjs",
     "seed:reown": "node scripts/seed-reown.mjs",
     "migrate:content": "node scripts/migrate-content.mjs",
     "migrate:lounge": "node scripts/migrate-lounge.mjs",

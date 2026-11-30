@@ -5,11 +5,11 @@ import os from 'node:os'
 import path from 'node:path'
 
 export const pause = ms => new Promise(resolve => setTimeout(resolve, ms))
-export async function openTestBrowser() {
+export async function openTestBrowser({ skipEntrance = false } = {}) {
   const profile = await fs.mkdtemp(path.join(os.tmpdir(), 'portfolio-cms-browser-'))
   const browser = spawn(process.env.CHROME_PATH ?? 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', ['--headless=new', '--no-first-run', '--no-default-browser-check', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { windowsHide: true, stdio: 'ignore' })
   let socket, sequence = 0
-  const pending = new Map(), errors = [], dialogs = []
+  const pending = new Map(), errors = [], dialogs = [], listeners = new Map()
   try {
     let port
     for (let i = 0; i < 150; i++) {
@@ -23,6 +23,7 @@ export async function openTestBrowser() {
       const message = JSON.parse(data)
       if (message.method === 'Runtime.exceptionThrown') errors.push(message.params.exceptionDetails.exception?.description ?? message.params.exceptionDetails.text)
       if (message.method === 'Page.javascriptDialogOpening') dialogs.push({ type: message.params.type, message: message.params.message })
+      for (const listener of listeners.get(message.method) ?? []) listener(message.params)
       if (!pending.has(message.id)) return
       const { resolve, reject } = pending.get(message.id); pending.delete(message.id)
       if (message.error) reject(new Error(message.error.message)); else resolve(message.result)
@@ -45,12 +46,21 @@ export async function openTestBrowser() {
       await pause(80)
     }
     const press = async key => {
-      const codes = { Enter:13, Escape:27, Tab:9, ArrowDown:40, ArrowUp:38 }
-      await send('Input.dispatchKeyEvent', { type:'keyDown', key, code:key, windowsVirtualKeyCode:codes[key], ...(key==='Enter'?{text:'\r'}:{}) })
-      await send('Input.dispatchKeyEvent', { type:'keyUp', key, code:key, windowsVirtualKeyCode:codes[key] })
+      const codes = { Enter:13, Escape:27, Tab:9, ArrowDown:40, ArrowUp:38, ' ':32 }
+      const code = key === ' ' ? 'Space' : key
+      await send('Input.dispatchKeyEvent', { type:'keyDown', key, code, windowsVirtualKeyCode:codes[key], ...(key==='Enter'?{text:'\r'}:{}) })
+      await send('Input.dispatchKeyEvent', { type:'keyUp', key, code, windowsVirtualKeyCode:codes[key] })
     }
-    await send('Page.enable'); await send('Runtime.enable'); await send('Emulation.setFocusEmulationEnabled', { enabled:true }); await viewport(1440)
-    return { send, evaluate, wait, viewport, goto, click, fill, press, errors, dialogs, close: async () => {
+    await send('Page.enable'); await send('Runtime.enable')
+    // Existing feature suites exercise a returning visitor. The dedicated
+    // entrance suite leaves this false and verifies the complete first visit.
+    if (skipEntrance) await send('Page.addScriptToEvaluateOnNewDocument', { source: "try{sessionStorage.setItem('portfolio:orb-entered','1')}catch{}" })
+    await send('Emulation.setFocusEmulationEnabled', { enabled:true }); await viewport(1440)
+    const on = (method, listener) => {
+      const group = listeners.get(method) ?? new Set(); group.add(listener); listeners.set(method, group)
+      return () => group.delete(listener)
+    }
+    return { send, evaluate, wait, viewport, goto, click, fill, press, errors, dialogs, on, close: async () => {
       if (socket?.readyState === WebSocket.OPEN) { socket.send(JSON.stringify({ id:++sequence, method:'Browser.close' })); await pause(400); socket.close() }
       if (browser.exitCode === null) browser.kill()
       const resolved = path.resolve(profile)

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { openTestBrowser, pause } from './helpers/browser.mjs'
 
-const browser = await openTestBrowser()
+const browser = await openTestBrowser({ skipEntrance: true })
 const base = process.env.PORTFOLIO_TEST_URL ?? 'http://localhost:3000/'
 const cards = () => browser.evaluate(`(() => {
   const viewport = document.querySelector('.featured-viewport').getBoundingClientRect()

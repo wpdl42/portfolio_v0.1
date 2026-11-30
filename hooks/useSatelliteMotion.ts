@@ -31,11 +31,25 @@ export function useSatelliteMotion(scene: RefObject<HTMLDivElement | null>, acti
     let visible = true
     const cleanups: (() => void)[] = []
 
+    function place(node: typeof nodes[number]) {
+      const angle = node.orbit.phase + node.clock * node.orbit.speed
+      node.element.style.setProperty("--satellite-x", `${Math.cos(angle) * node.radiusX}px`)
+      node.element.style.setProperty("--satellite-y", `${Math.sin(angle) * node.radiusY}px`)
+      node.element.style.setProperty("--satellite-scale", `${1 + Math.sin(angle) * .025}`)
+    }
+
     function measureBounds() {
       for (const node of nodes) {
         // Keep the full elliptical path and its small scale change inside the scene.
         node.radiusX = Math.min(node.orbit.x, Math.max(0,node.element.offsetLeft - 8), Math.max(0,root!.clientWidth - node.element.offsetLeft - node.element.offsetWidth - 8))
         node.radiusY = Math.min(node.orbit.y, Math.max(0,node.element.offsetTop - 8), Math.max(0,root!.clientHeight - node.element.offsetTop - node.element.offsetHeight - 8))
+        // Use layout coordinates, not animated bounds, so entry can originate
+        // near the scene center without feeding its own transforms back in.
+        node.element.style.setProperty("--entry-center-x", `${root!.clientWidth / 2 - node.element.offsetLeft - node.element.offsetWidth / 2}px`)
+        node.element.style.setProperty("--entry-center-y", `${root!.clientHeight / 2 - node.element.offsetTop - node.element.offsetHeight / 2}px`)
+        // Prepare the same orbital pose used by the first live frame. Resizing
+        // during entry updates this pose without starting orbital time early.
+        if (!mobile.matches && !reduced.matches && (!enabledRef.current || !node.element.style.getPropertyValue("--satellite-x"))) place(node)
       }
     }
 
@@ -75,10 +89,7 @@ export function useSatelliteMotion(scene: RefObject<HTMLDivElement | null>, acti
         node.element.dataset.motion = paused ? "paused" : "running"
         if (paused) continue
         node.clock += delta
-        const angle = node.orbit.phase + node.clock * node.orbit.speed
-        node.element.style.setProperty("--satellite-x", `${Math.cos(angle) * node.radiusX}px`)
-        node.element.style.setProperty("--satellite-y", `${Math.sin(angle) * node.radiusY}px`)
-        node.element.style.setProperty("--satellite-scale", `${1 + Math.sin(angle) * .025}`)
+        place(node)
       }
       frame = requestAnimationFrame(tick)
     }
