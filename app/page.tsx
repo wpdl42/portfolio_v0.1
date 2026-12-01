@@ -8,6 +8,17 @@ type HomePageProps = {
 
 export default async function HomePage({ searchParams }: HomePageProps) {
   const { category, view } = await searchParams
-  const [content, session] = await Promise.all([getPortfolioContent(), readAdminSession()])
-  return <OrbExperience projects={content.projects} content={content} isAdmin={!!session} initialCategory={category} initialView={view} />
+  const [content, session] = await Promise.all([
+    getPortfolioContent(),
+    readAdminSession(),
+  ])
+  return (
+    <OrbExperience
+      projects={content.projects}
+      content={content}
+      isAdmin={!!session}
+      initialCategory={category}
+      initialView={view}
+    />
+  )
 }

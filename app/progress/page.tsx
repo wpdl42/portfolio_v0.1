@@ -1,2 +1,4 @@
 import { redirect } from "next/navigation"
-export default function ProgressPage() { redirect("/?category=journey&view=expanded") }
+export default function ProgressPage() {
+  redirect("/?category=journey&view=expanded")
+}

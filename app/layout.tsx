@@ -11,19 +11,28 @@ export const metadata: Metadata = {
     default: "Jang Jumin | Portfolio",
     template: "%s | Jang Jumin",
   },
-  description: "정보보호학과 학생 장주민의 학습 및 프로젝트 포트폴리오",
+  description: "학습 및 프로젝트 포트폴리오",
 }
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#f8f6f3" }
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#f8f6f3",
+}
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="ko" data-scroll-behavior="smooth" suppressHydrationWarning>
-      <head><script id="orb-entrance-session" dangerouslySetInnerHTML={{ __html: orbEntranceSessionScript }} /></head>
+      <head>
+        <script
+          id="orb-entrance-session"
+          dangerouslySetInnerHTML={{ __html: orbEntranceSessionScript }}
+        />
+      </head>
       <body>
         <main>{children}</main>
       </body>
     </html>
   )
 }
-

@@ -1,2 +1,4 @@
 import { redirect } from "next/navigation"
-export default function AssignmentsPage() { redirect("/?category=projects&view=expanded&filter=Experiments") }
+export default function AssignmentsPage() {
+  redirect("/?category=projects&view=expanded&filter=Experiments")
+}
