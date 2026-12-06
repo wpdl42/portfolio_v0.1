@@ -1,5 +1,7 @@
 import { orbHoverLight, type OrbLightValues } from "@/lib/orb-lighting"
-import type { OrbSurfaceResponse } from "@/lib/orb-surface"
+import { orbIdleMotion, type OrbSurfaceResponse } from "@/lib/orb-surface"
+import { createOrbitalRenderer, orbitalCameraDistance, orbitalFieldOfView } from "@/lib/orb-orbits"
+import { glassFragmentSource } from "@/lib/orb-glass"
 
 // Indexed sphere with a gently displaced surface and normals derived from that surface.
 // The existing pearl artwork is reused as a matcap, combined with dynamic lighting.
@@ -13,20 +15,23 @@ uniform mediump vec3 uHoverPoint;
 uniform float uHoverMotion;
 uniform float uHoverSpeed;
 uniform float uMotionScale;
+uniform mediump float uCameraDistance;
+uniform float uGlassMode;
 varying mediump vec3 vNormal;
 varying mediump vec3 vPosition;
 varying mediump vec3 vSurface;
 
 vec3 surface(vec3 p) {
+  if(uGlassMode>.5) return p;
   float wave = sin(dot(p, vec3(2.4, 1.7, 1.3)) + uTime * .27);
   wave += .48 * sin(dot(p, vec3(-3.1, 2.8, 1.9)) - uTime * .19);
   wave += .24 * sin(dot(p, vec3(4.3, -2.7, 3.1)) + uTime * .16);
   float pull = exp(-max(0., 1. - dot(p, uHoverPoint)) * 20.) * uHoverMotion * (.014 + .022 * uHoverSpeed);
-  return p * (1.0 + wave * .012 * uMotionScale + pull);
+  return p * (1.0 + wave * ${orbIdleMotion.deformation.toFixed(3)} * uMotionScale + pull);
 }
 vec3 rotateSurface(vec3 p) {
-  float ax = uPointer.y * .075 + sin(uTime * .07) * .025 * uMotionScale;
-  float ay = uPointer.x * .075 + sin(uTime * .055) * .04 * uMotionScale;
+  float ax = uPointer.y * .075 + sin(uTime * .07) * ${orbIdleMotion.tiltX.toFixed(3)} * uMotionScale;
+  float ay = uPointer.x * .075 + sin(uTime * .055) * ${orbIdleMotion.tiltY.toFixed(3)} * uMotionScale;
   p.yz = mat2(cos(ax), -sin(ax), sin(ax), cos(ax)) * p.yz;
   p.xz = mat2(cos(ay), -sin(ay), sin(ay), cos(ay)) * p.xz;
   return p;
@@ -41,7 +46,7 @@ void main() {
   vNormal = rotateSurface(normalize(cross(dt, db)));
   vSurface = p;
   vPosition = rotateSurface(displaced) + vec3(uPointer * .025, 0.);
-  gl_Position = uProjection * vec4(vPosition - vec3(0.,0.,3.4), 1.);
+  gl_Position = uProjection * vec4(vPosition - vec3(0.,0.,uCameraDistance), 1.);
 }`
 
 const fragmentSource = `
@@ -54,6 +59,7 @@ uniform float uCategoryStrength;
 uniform vec3 uGlowPoint;
 uniform vec3 uGlowColor;
 uniform float uHoverGlow;
+uniform mediump float uCameraDistance;
 varying mediump vec3 vNormal;
 varying mediump vec3 vPosition;
 varying mediump vec3 vSurface;
@@ -66,11 +72,11 @@ float lightResponse(vec2 direction, vec3 normal, vec3 view, float fresnel) {
 }
 void main() {
   vec3 n = normalize(vNormal);
-  vec3 view = normalize(vec3(0.,0.,3.4) - vPosition);
+  vec3 view = normalize(vec3(0.,0.,uCameraDistance) - vPosition);
   float facing = max(dot(n, view), 0.);
   float fresnel = pow(1. - facing, 2.6);
   vec2 uv = .5 + n.xy * .445;
-  uv += vec2(sin(n.y * 4. + uTime * .12), cos(n.x * 3. - uTime * .1)) * .009;
+  uv += vec2(sin(n.y * 4. + uTime * .12), cos(n.x * 3. - uTime * .1)) * ${orbIdleMotion.textureDrift.toFixed(3)};
   vec3 pearl = texture2D(uMatcap, uv).rgb;
   vec3 coolLight = normalize(vec3(-.7, .9, 1.4));
   vec3 warmLight = normalize(vec3(1., -.25, 1.1));
@@ -119,13 +125,15 @@ function sphereMesh(rows: number, columns: number) {
   return { positions: new Float32Array(positions), indices: new Uint16Array(indices) }
 }
 
-export function createFluidRenderer(canvas: HTMLCanvasElement, compact: boolean, onFailure: (reason: string) => void) {
+export function createFluidRenderer(canvas: HTMLCanvasElement, compact: boolean, onFailure: (reason: string) => void, options: { spatialOrbits?: boolean } = {}) {
   const gl = canvas.getContext("webgl", { alpha: true, antialias: true, powerPreference: "low-power", preserveDrawingBuffer: false })
   if (!gl) { onFailure("WebGL unavailable"); return null }
   const shaders: WebGLShader[] = []
   const buffers: WebGLBuffer[] = []
   let program: WebGLProgram | null = null
   let texture: WebGLTexture | null = null
+  let orbits: ReturnType<typeof createOrbitalRenderer> | null = null
+  let glassProgram: WebGLProgram | null = null
   try {
     function shader(type: number, source: string) {
       const result = gl!.createShader(type)
@@ -168,6 +176,7 @@ export function createFluidRenderer(canvas: HTMLCanvasElement, compact: boolean,
     const hoverGlowUniform = gl.getUniformLocation(program, "uHoverGlow")
     const hoverSpeedUniform = gl.getUniformLocation(program, "uHoverSpeed")
     const motionScaleUniform = gl.getUniformLocation(program, "uMotionScale")
+    const cameraUniform = gl.getUniformLocation(program, "uCameraDistance")
     texture = gl.createTexture()
     gl.bindTexture(gl.TEXTURE_2D, texture)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
@@ -177,8 +186,27 @@ export function createFluidRenderer(canvas: HTMLCanvasElement, compact: boolean,
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([148, 163, 199, 255]))
     gl.uniform1i(gl.getUniformLocation(program, "uMatcap"), 0)
     gl.enable(gl.DEPTH_TEST)
-    const f = 1 / Math.tan(36 * Math.PI / 360)
-    gl.uniformMatrix4fv(projection, false, new Float32Array([f,0,0,0, 0,f,0,0, 0,0,-10.1/9.9,-1, 0,0,-2/9.9,0]))
+    const f = 1 / Math.tan(orbitalFieldOfView * Math.PI / 360)
+    const projectionMatrix = new Float32Array([f,0,0,0, 0,f,0,0, 0,0,-10.1/9.9,-1, 0,0,-2/9.9,0])
+    gl.uniformMatrix4fv(projection, false, projectionMatrix)
+    const glassUniforms: Record<string, WebGLUniformLocation | null> = {}
+    let glassPosition = 0
+    if (options.spatialOrbits) {
+      orbits = createOrbitalRenderer(gl)
+      glassProgram = gl.createProgram()
+      if (!glassProgram) throw new Error("Cannot create glass program")
+      gl.attachShader(glassProgram, shader(gl.VERTEX_SHADER, vertexSource))
+      gl.attachShader(glassProgram, shader(gl.FRAGMENT_SHADER, glassFragmentSource))
+      gl.linkProgram(glassProgram)
+      if (!gl.getProgramParameter(glassProgram, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(glassProgram) ?? "Cannot link glass shaders")
+      glassPosition = gl.getAttribLocation(glassProgram, "aPosition")
+      for (const name of ["uProjection", "uTime", "uCameraDistance", "uGlassMode", "uMotionScale", "uOrbitView", "uGlassIor", "uGlassReflection", "uGlassAbsorption", "uOrbitalTimes0", "uOrbitalTimes1", "uOrbitalTimes2", "uOrbitSoftness"]) glassUniforms[name] = gl.getUniformLocation(glassProgram, name)
+      gl.useProgram(glassProgram)
+      gl.uniformMatrix4fv(glassUniforms.uProjection, false, projectionMatrix)
+      gl.uniform1f(glassUniforms.uGlassMode, 1)
+      gl.uniform1f(glassUniforms.uMotionScale, 0)
+      gl.useProgram(program)
+    }
 
     return {
       loadImage(image: HTMLImageElement) {
@@ -186,40 +214,75 @@ export function createFluidRenderer(canvas: HTMLCanvasElement, compact: boolean,
         gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true)
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image)
       },
-      draw(time: number, x: number, y: number, light: OrbLightValues, surface: OrbSurfaceResponse) {
+      draw(time: number, x: number, y: number, light: OrbLightValues, surface: OrbSurfaceResponse, orbitView: readonly [number, number] = [0, 0], material: "pearl" | "glass" = "pearl", markerTimes?: Float32Array, orbitSoftness = 0) {
+        // Orbital passes use their own attributes/program, then restore this pass.
+        const glass = material === "glass" && glassProgram !== null
+        const activeProgram = glass ? glassProgram : program
+        const activePosition = glass ? glassPosition : position
+        gl.useProgram(activeProgram)
+        gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer)
+        gl.enableVertexAttribArray(activePosition); gl.vertexAttribPointer(activePosition, 3, gl.FLOAT, false, 0, 0)
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer)
         const pixelRatio = Math.min(devicePixelRatio || 1, compact ? 1.25 : 1.5)
         const dimension = Math.max(1, Math.min(900, Math.round(canvas.clientWidth * pixelRatio)))
         if (canvas.width !== dimension || canvas.height !== dimension) { canvas.width = dimension; canvas.height = dimension }
         gl.viewport(0, 0, dimension, dimension)
         gl.clearColor(0, 0, 0, 0)
         gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
-        gl.uniform1f(timeUniform, time)
-        gl.uniform2f(pointerUniform, x, y)
-        gl.uniform3f(colorUniform, ...light.color)
-        gl.uniform2f(directionUniform, ...light.direction)
-        gl.uniform1f(strengthUniform, light.strength)
-        gl.uniform3f(hoverPointUniform, ...surface.point)
-        gl.uniform3f(glowPointUniform, ...surface.lightPoint)
-        gl.uniform3f(glowColorUniform, ...surface.color)
-        gl.uniform1f(hoverMotionUniform, surface.motion)
-        gl.uniform1f(hoverGlowUniform, surface.glow)
-        gl.uniform1f(hoverSpeedUniform, surface.speed)
-        gl.uniform1f(motionScaleUniform, surface.motionScale)
+        const cameraDistance = options.spatialOrbits ? orbitalCameraDistance : 3.4
+        if (glass) {
+          gl.uniform1f(glassUniforms.uTime, time)
+          gl.uniform1f(glassUniforms.uCameraDistance, cameraDistance)
+          gl.uniform2f(glassUniforms.uOrbitView, ...orbitView)
+          gl.uniform1f(glassUniforms.uOrbitSoftness, orbitSoftness)
+          for (let plane = 0; plane < 3; plane++) {
+            const offset = plane * 4
+            gl.uniform4f(glassUniforms[`uOrbitalTimes${plane}`], markerTimes?.[offset] ?? time, markerTimes?.[offset + 1] ?? time, markerTimes?.[offset + 2] ?? time, markerTimes?.[offset + 3] ?? time)
+          }
+          gl.uniform1f(glassUniforms.uGlassIor, 1.5)
+          gl.uniform1f(glassUniforms.uGlassReflection, 1)
+          gl.uniform1f(glassUniforms.uGlassAbsorption, .004)
+        } else {
+          gl.uniform1f(timeUniform, time)
+          gl.uniform2f(pointerUniform, x, y)
+          gl.uniform3f(colorUniform, ...light.color)
+          gl.uniform2f(directionUniform, ...light.direction)
+          gl.uniform1f(strengthUniform, light.strength)
+          gl.uniform3f(hoverPointUniform, ...surface.point)
+          gl.uniform3f(glowPointUniform, ...surface.lightPoint)
+          gl.uniform3f(glowColorUniform, ...surface.color)
+          gl.uniform1f(hoverMotionUniform, surface.motion)
+          gl.uniform1f(hoverGlowUniform, surface.glow)
+          gl.uniform1f(hoverSpeedUniform, surface.speed)
+          gl.uniform1f(motionScaleUniform, surface.motionScale)
+          gl.uniform1f(cameraUniform, cameraDistance)
+        }
         gl.drawElements(gl.TRIANGLES, mesh.indices.length, gl.UNSIGNED_SHORT, 0)
+        if (orbits) {
+          orbits.draw(time, projectionMatrix, cameraDistance, pixelRatio, orbitView, markerTimes, orbitSoftness)
+          gl.useProgram(activeProgram)
+          gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer)
+          gl.enableVertexAttribArray(activePosition); gl.vertexAttribPointer(activePosition, 3, gl.FLOAT, false, 0, 0)
+          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer)
+        }
       },
       dispose() {
+        orbits?.dispose()
         buffers.forEach((buffer) => gl.deleteBuffer(buffer))
         shaders.forEach((item) => gl.deleteShader(item))
         gl.deleteTexture(texture)
         gl.deleteProgram(program)
+        gl.deleteProgram(glassProgram)
       },
     }
   } catch (error) {
+    orbits?.dispose()
     onFailure(error instanceof Error ? error.message : "WebGL setup failed")
     buffers.forEach((buffer) => gl.deleteBuffer(buffer))
     shaders.forEach((item) => gl.deleteShader(item))
     gl.deleteTexture(texture)
     gl.deleteProgram(program)
+    gl.deleteProgram(glassProgram)
     return null
   }
 }

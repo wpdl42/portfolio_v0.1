@@ -95,6 +95,7 @@
 }
 
 .orb-scene {
+  --orb-diameter: min(53%, 550px);
   --orb-rotate-x: 0deg;
   --orb-rotate-y: 0deg;
   position: fixed;
@@ -185,11 +186,56 @@
   z-index: 2;
   left: 50%;
   top: 50%;
-  width: min(53%, 550px);
+  width: var(--orb-diameter);
   aspect-ratio: 1;
   transform: translate(-50%, -50%);
   filter: drop-shadow(0 30px 48px rgba(71, 72, 108, 0.16));
   pointer-events: none;
+}
+.orb-beta-anchor {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  pointer-events: none;
+  transition: opacity .3s ease;
+}
+.orb-beta-link {
+  position: absolute;
+  top: 36px;
+  right: 40px;
+  display: block;
+  width: 58px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  transform: translate(50%, -50%);
+  pointer-events: auto;
+  transition: filter .25s ease;
+}
+.orb-beta-art {
+  position: absolute;
+  inset: 0;
+  border: 1px solid #ffffffd9;
+  border-radius: inherit;
+  background: url("/images/iridescent-orb.png") center / 115% no-repeat, #d6d9ed;
+  box-shadow: inset -5px -6px 11px #7e83b333, inset 3px 3px 8px #ffffffb3, 0 5px 16px #7175a525;
+}
+.orb-beta-label {
+  position: absolute;
+  top: calc(100% + 7px);
+  left: 50%;
+  transform: translateX(-50%);
+  color: #71647e;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: .16em;
+}
+.orb-beta-link:hover { filter: brightness(1.08) drop-shadow(0 0 8px #b6a5d84d); }
+.orb-beta-link:focus-visible { outline: 2px solid #9a81bc; outline-offset: 5px; }
+.orb-experience:not(.orb-state-closed) .orb-beta-anchor,
+.orb-experience[data-closing] .orb-beta-anchor,
+.orb-experience[data-entrance] .orb-beta-anchor {
+  visibility: hidden;
+  opacity: 0;
 }
 .orb-sphere-art {
   width: 100%;
@@ -1404,12 +1450,11 @@
     font-size: 0.64rem;
   }
   .orb-scene {
+    --orb-diameter: min(75%, 440px);
     width: 100vw;
     height: min(690px, 83dvh);
   }
-  .orb-sphere {
-    width: min(75%, 440px);
-  }
+  .orb-beta-link { top: 18px; right: 34px; width: 48px; }
   .orb-orbit-one {
     width: 91%;
   }

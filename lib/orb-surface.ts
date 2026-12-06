@@ -4,6 +4,9 @@ export type Vec3 = [number, number, number]
 export type OrbPointerInput = { clientX: number; clientY: number; updatedAt: number; eligible: boolean }
 export type OrbSurfaceResponse = { point: Vec3; lightPoint: Vec3; color: Vec3; motion: number; glow: number; speed: number; motionScale: number }
 
+// Shared with the WebGL shaders so pointer hits match the idle surface.
+export const orbIdleMotion = { deformation: .016, tiltX: .032, tiltY: .052, textureDrift: .012 } as const
+
 export const idleSurface = (): OrbSurfaceResponse => ({ point: [0, 0, 1], lightPoint: [0, 0, 1], color: [1, 1, 1], motion: 0, glow: 0, speed: 0, motionScale: 1 })
 
 // Perspective silhouette of the unit sphere at z=3.4, with a 36-degree field of view.
@@ -36,15 +39,15 @@ function radius(p: Vec3, time: number, response: OrbSurfaceResponse) {
     + .24 * Math.sin(p[0] * 4.3 + p[1] * -2.7 + p[2] * 3.1 + time * .16)
   const dot = p.reduce((sum, value, index) => sum + value * response.point[index], 0)
   const pull = Math.exp(-Math.max(0, 1 - dot) * 20) * response.motion * (.014 + .022 * response.speed)
-  return 1 + wave * .012 * response.motionScale + pull
+  return 1 + wave * orbIdleMotion.deformation * response.motionScale + pull
 }
 
 // A perspective ray is transformed back into mesh space, then intersected with
 // the same radial surface used by WebGL (including the current local pull).
 export function intersectOrbSurface(clientX: number, clientY: number, bounds: DOMRect, time: number, tiltX: number, tiltY: number, response: OrbSurfaceResponse): Vec3 | null {
   if (!bounds.width || !bounds.height) return null
-  const ax = tiltY * .075 + Math.sin(time * .07) * .025 * response.motionScale
-  const ay = tiltX * .075 + Math.sin(time * .055) * .04 * response.motionScale
+  const ax = tiltY * .075 + Math.sin(time * .07) * orbIdleMotion.tiltX * response.motionScale
+  const ay = tiltX * .075 + Math.sin(time * .055) * orbIdleMotion.tiltY * response.motionScale
   const inverse = ([x, y, z]: Vec3): Vec3 => {
     const rx = Math.cos(ay) * x - Math.sin(ay) * z
     const rz = Math.sin(ay) * x + Math.cos(ay) * z

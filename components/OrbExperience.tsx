@@ -588,6 +588,12 @@ export function OrbExperience({
           />
           </div>
         </div>
+        <div className="orb-beta-anchor" inert={sheetState !== "closed" || isClosing || entrance.active} aria-hidden={sheetState !== "closed" || isClosing || entrance.active || undefined}>
+          <Link className="orb-beta-link" href="/beta" prefetch={false} aria-label="베타 페이지 · 3D 궤도 실험실 열기" title="베타 페이지">
+            <span className="orb-beta-art" aria-hidden="true" />
+            <span className="orb-beta-label">BETA</span>
+          </Link>
+        </div>
         {categories.map((category, slot) => (
           <button
             key={category.id}

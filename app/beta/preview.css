@@ -1,0 +1,48 @@
+/* The experimental scene is isolated from the main portfolio styles. */
+.orbit-preview { min-height: 100dvh; color: #25232c; background: radial-gradient(ellipse at 66% 42%,#eee8f64d,transparent 50%),#f8f6f3; padding: 24px clamp(20px,4vw,72px) 32px; }
+.orbit-preview-header { max-width: 1450px; margin: auto; display: flex; align-items: center; gap: 24px; min-height: 56px; }
+.orbit-preview-logo { width: 48px; min-height: 48px; display: grid; place-items: center; font-size: 2.1rem; letter-spacing: -.09em; }
+.orbit-preview-header > a:last-child { margin-left: auto; padding: 12px 0 12px 12px; color: #746b7a; font-size: .8rem; }
+.orbit-preview-layout { max-width: 1450px; margin: auto; min-height: calc(100dvh - 132px); display: grid; grid-template-columns: minmax(260px, .72fr) minmax(0,1.55fr); align-items: center; gap: 20px; }
+.orbit-preview-copy { padding: 20px 0 32px clamp(0px,1vw,20px); z-index: 1; }
+.orbit-preview-copy h1 { font-size: clamp(2.5rem,4.1vw,4.2rem); line-height: 1.21; letter-spacing: -.065em; font-weight: 500; margin: 0 0 24px; }
+.orbit-preview-visual { min-width: 0; }
+.orbit-preview-stage { position: relative; width: 100%; aspect-ratio: 1; max-height: 83dvh; margin: auto; touch-action: pan-y; cursor: grab; isolation: isolate; border-radius: 36px; }
+.orbit-preview-stage[data-dragging] { cursor: grabbing; }
+.orbit-preview-aura { position: absolute; inset: 22%; border-radius: 50%; background: radial-gradient(circle at 30% 35%,#d9dff34d,transparent 66%),radial-gradient(circle at 70% 65%,#f4d4cd4d,transparent 70%); filter: blur(30px); z-index: -1; pointer-events: none; }
+.orbit-preview-stage canvas { display: block; width: 100%; height: 100%; position: absolute; inset: 0; opacity: 0; transition: opacity .4s; pointer-events: none; }
+.orbit-preview-stage[data-status="ready"] canvas { opacity: 1; }
+.orbit-preview-categories { position: absolute; inset: 0; pointer-events: none; }
+.orbit-preview-satellite { position: absolute; display: inline-flex; align-items: center; justify-content: center; gap: 7px; max-width: min(160px,48%); min-height: 44px; padding: 8px 12px; border: 1px solid #ffffffe6; border-radius: 99px; background: #f9f7f2ed; box-shadow: 0 3px 12px #30263c0d; color: #39313f; font-size: 14px; line-height: 1.15; text-decoration: none; white-space: nowrap; transform: translate(-50%,-50%) scale(var(--satellite-depth-scale,1)); transform-origin: center; pointer-events: auto; cursor: pointer; backdrop-filter: blur(8px); transition: opacity .16s ease,border-color .18s ease,box-shadow .18s ease,background-color .18s ease; }
+.orbit-preview-satellite-dot { width: 5px; height: 5px; flex: 0 0 auto; border-radius: 50%; background: var(--preview-category-color,#9a86b0); }
+.orbit-preview-satellite-label { overflow: hidden; text-overflow: ellipsis; }
+.orbit-preview-stage[data-status="ready"] .orbit-preview-satellite:is(:not([data-positioned="true"]),[data-occluded="true"]):not(:focus) { opacity: 0; pointer-events: none; }
+.orbit-preview-satellite:is(:hover,:focus) { background: #fffdf9; border-color: var(--preview-category-color,#a18ab7); box-shadow: 0 3px 12px #30263c14; }
+.orbit-preview-satellite:focus-visible { outline-color: var(--preview-category-color,#a18ab7); }
+.orbit-preview-stage[data-status="loading"] .orbit-preview-categories { visibility: hidden; }
+.orbit-preview-stage:is([data-status="fallback"],[data-status="error"]) { margin-bottom: 118px; }
+.orbit-preview-stage:is([data-status="fallback"],[data-status="error"]) .orbit-preview-categories { top: calc(100% + 8px); bottom: auto; display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; }
+.orbit-preview-stage:is([data-status="fallback"],[data-status="error"]) .orbit-preview-satellite { position: static; max-width: 46%; transform: none; opacity: 1; pointer-events: auto; }
+.orbit-preview-fallback { position: absolute; width: 48%; aspect-ratio: 1; left: 50%; top: 50%; transform: translate(-50%,-50%); border-radius: 50%; background: url('/images/iridescent-orb.png') center/113% no-repeat; opacity: 0; pointer-events: none; }
+.orbit-preview-stage[data-status="fallback"] .orbit-preview-fallback { opacity: 1; }
+.orbit-preview-status { position: absolute; bottom: 10%; left: 10%; right: 10%; text-align: center; color: #9b8ca8; font-size: .72rem; pointer-events: none; }
+.orbit-preview-status button { display: block; margin: 10px auto 0; pointer-events: auto; }
+.orbit-preview-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px 22px; margin: -5px auto 0; }
+.orbit-preview-controls > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; }
+.orbit-preview button { min-height: 44px; border: 1px solid #ded6e5; border-radius: 99px; padding: 8px 15px; font: inherit; font-size: .71rem; color: #71647e; background: #ffffff80; cursor: pointer; transition: background .2s,border-color .2s; }
+.orbit-preview button:hover { background: #fff; border-color: #c9b9d8; }.orbit-preview button:disabled { opacity: .4; cursor: default; }
+.orbit-preview-materials,.orbit-preview-compositions { display: flex; width: fit-content; flex-wrap: wrap; gap: 4px; margin: 0 0 24px; padding: 4px; border: 1px solid #ded6e5; border-radius: 99px; background: #ffffff5c; }
+.orbit-preview-materials button,.orbit-preview-compositions button { min-width: 96px; border-color: transparent; background: transparent; }
+.orbit-preview-materials button[aria-pressed="true"],.orbit-preview-compositions button[aria-pressed="true"] { border-color: #52475f; background: #52475f; color: #fff; }
+.orbit-preview :is(button,a,.orbit-preview-stage):focus-visible { outline: 2px solid #a18ab7; outline-offset: 4px; }
+@media (min-width: 901px) { .orbit-preview-stage { max-width: 80dvh; } }
+@media (max-width: 900px) {
+  .orbit-preview { padding: 14px 18px 28px; }.orbit-preview-header { gap: 12px; }.orbit-preview-header > a:last-child { font-size: .65rem; }
+  .orbit-preview-layout { display: block; min-height: 0; }.orbit-preview-copy { padding: 34px 14px 0; }
+  .orbit-preview-copy h1 { font-size: clamp(2.1rem,6vw,3rem); margin-bottom: 16px; }
+  .orbit-preview-stage { margin: 4px auto 0; max-width: 620px; }
+  .orbit-preview-controls { margin-top: 4px; gap: 8px; }
+  .orbit-preview button { font-size: .65rem; padding: 8px 12px; }
+  .orbit-preview-materials,.orbit-preview-compositions { margin-bottom: 16px; padding: 3px; }.orbit-preview-materials button,.orbit-preview-compositions button { min-width: 92px; }
+}
+@media (prefers-reduced-motion: reduce) { .orbit-preview-stage canvas,.orbit-preview button,.orbit-preview-satellite { transition: none; } }

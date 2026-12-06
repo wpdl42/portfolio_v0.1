@@ -4,12 +4,12 @@ import { useEffect, useRef, type RefObject } from "react"
 import type { CategoryId } from "@/lib/orb-content"
 
 const orbits = [
-  { phase: .7, speed: .09, x: 22, y: 12 },
-  { phase: 2.8, speed: -.073, x: 24, y: 10 },
-  { phase: 4.1, speed: .064, x: 13, y: 17 },
-  { phase: 1.9, speed: -.081, x: 24, y: 12 },
-  { phase: 5.2, speed: .058, x: 22, y: 10 },
-  { phase: 3.6, speed: -.067, x: 16, y: 14 },
+  { phase: .7, speed: .09, x: 28, y: 15 },
+  { phase: 2.8, speed: -.073, x: 30, y: 13 },
+  { phase: 4.1, speed: .064, x: 17, y: 21 },
+  { phase: 1.9, speed: -.081, x: 30, y: 15 },
+  { phase: 5.2, speed: .058, x: 28, y: 13 },
+  { phase: 3.6, speed: -.067, x: 20, y: 18 },
 ]
 
 export function useSatelliteMotion(scene: RefObject<HTMLDivElement | null>, activeCategory: CategoryId | null, enabled: boolean, searchOpen = false, layoutKey = "") {
