@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { parseCmsValues, toFormValues, safeContentUrl } from '../../lib/cms/schema.ts'
+import { cmsNavigation, isCmsKind, parseCmsValues, toFormValues, safeContentUrl } from '../../lib/cms/schema.ts'
 
 test('rejects unlisted fields and unsafe URLs without accepting a Mongo update document', () => {
   const fields={...toFormValues('projects'),title:'Project',description:'Summary'}
@@ -41,4 +41,36 @@ test('restores the original Contact form with validated email, web URLs and addi
   assert.deepEqual(toFormValues('contact',parsed.data),fields)
   assert.equal(parseCmsValues('contact',{...fields,email:'invalid'}).valid,false)
   assert.equal(parseCmsValues('contact',{...fields,github:'javascript:alert(1)'}).valid,false)
+})
+
+test('loads legacy About documents without exposing or requiring removed home fields', () => {
+  const form=toFormValues('about',{name:'Existing name',lead:'Existing introduction',homeName:'Old home name',homeRole:'Old home role'})
+  assert.equal(Object.hasOwn(form,'homeName'),false)
+  assert.equal(Object.hasOwn(form,'homeRole'),false)
+  const parsed=parseCmsValues('about',form)
+  assert.equal(parsed.valid,true)
+  assert.equal(parsed.data.name,'Existing name')
+  assert.equal(parsed.data.lead,'Existing introduction')
+  assert.equal(Object.hasOwn(parsed.data,'homeName'),false)
+  assert.equal(Object.hasOwn(parsed.data,'homeRole'),false)
+})
+
+test('groups contact management under About while retaining its existing validated data kind', () => {
+  assert.equal(cmsNavigation.includes('about'),true)
+  assert.equal(cmsNavigation.includes('contact'),false)
+  assert.equal(isCmsKind('contact'),true)
+  assert.equal(parseCmsValues('contact',{...toFormValues('contact'),heading:'Contact',email:'hello@example.com'}).valid,true)
+})
+
+test('preserves legacy skill project links and validates editable custom links', () => {
+  const legacy=toFormValues('skills',{name:'React',group:'Framework',projectIds:[1,2]})
+  const parsed=parseCmsValues('skills',legacy)
+  assert.equal(parsed.valid,true)
+  assert.deepEqual(parsed.data.projectIds,[1,2])
+  assert.deepEqual(parsed.data.links,[])
+  const linked=parseCmsValues('skills',{...legacy,links:'React docs | https://react.dev/\nGuide | https://example.com/guide'})
+  assert.equal(linked.valid,true)
+  assert.deepEqual(linked.data.links,[{label:'React docs',url:'https://react.dev/'},{label:'Guide',url:'https://example.com/guide'}])
+  assert.equal(toFormValues('skills',linked.data).links,'React docs | https://react.dev/\nGuide | https://example.com/guide')
+  for(const url of ['javascript:alert(1)','data:text/html,test','https://user:pass@example.com']) assert.equal(parseCmsValues('skills',{...legacy,links:`Bad | ${url}`}).valid,false)
 })

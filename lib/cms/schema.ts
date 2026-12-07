@@ -1,6 +1,6 @@
 export const cmsKinds = ["projects", "skills", "journey", "notes", "about", "contact", "categories"] as const
 export type CmsKind = typeof cmsKinds[number]
-export const cmsNavigation = cmsKinds
+export const cmsNavigation = cmsKinds.filter(kind => kind !== "contact")
 export const deletableCmsKinds: readonly CmsKind[] = ["projects", "skills", "journey", "notes"]
 export const canDeleteCmsKind = (kind: CmsKind) => deletableCmsKinds.includes(kind)
 export type CmsField = { name: string; label: string; type?: "textarea" | "url" | "email" | "color" | "number" | "date" | "tags" | "lines" | "ids" | "links" | "select"; required?: boolean; max?: number; options?: string[]; initial?: string; hint?: string }
@@ -20,11 +20,11 @@ export const cmsFields: Record<CmsKind, CmsField[]> = {
     { name: "detail.overview", label: "본문·프로젝트 개요", type: "textarea" }, { name: "detail.features", label: "주요 기능", type: "lines" },
     { name: "detail.process", label: "개발 과정", type: "textarea" }, { name: "detail.technologyNote", label: "기술 선택과 활용", type: "textarea" }, { name: "detail.learnings", label: "배운 점", type: "lines" },
   ],
-  skills: [{ name: "name", label: "기술명", required: true, max: 120 }, { name: "group", label: "그룹", required: true, max: 100 }, { name: "description", label: "활용 경험", type: "textarea" }, { name: "projectIds", label: "관련 프로젝트 ID", type: "ids", hint: "숫자 ID를 쉼표로 구분합니다." }, order, visibility],
+  skills: [{ name: "name", label: "기술명", required: true, max: 120 }, { name: "group", label: "그룹", required: true, max: 100 }, { name: "description", label: "활용 경험", type: "textarea" }, { name: "projectIds", label: "관련 프로젝트 링크", type: "ids", hint: "선택한 프로젝트의 상세 페이지로 연결됩니다. 비공개·삭제 프로젝트는 공개 Skills 화면에 표시되지 않습니다." }, { name: "links", label: "추가 링크", type: "links", hint: "한 줄에 표시 문구 | https://주소. 문서·사이트 등 직접 연결할 링크를 입력합니다." }, order, visibility],
   journey: [{ name: "title", label: "제목", required: true, max: 160 }, { name: "activityType", label: "활동 유형", max: 100 }, { name: "period", label: "기간 표시", max: 160 }, { name: "startDate", label: "시작일(확인된 경우)", type: "date" }, { name: "endDate", label: "종료일(확인된 경우)", type: "date" }, { name: "description", label: "설명", type: "textarea" }, { name: "links", label: "관련 링크", type: "links", hint: "한 줄에 표시 문구 | https://주소" }, order, visibility],
   notes: [{ name: "title", label: "제목", required: true, max: 160 }, { name: "slug", label: "글 주소(slug)", required: true, max: 120, hint: "소문자 영문·숫자·하이픈. 변경 전 주소도 유지됩니다." }, { name: "description", label: "요약", type: "textarea", max: 1500 }, { name: "body", label: "본문", type: "textarea", required: true, hint: "일반 텍스트입니다. 빈 줄로 문단을 구분합니다." }, { name: "tags", label: "주제 태그", type: "tags" }, { name: "date", label: "작성일", type: "date" }, visibility, order],
   about: [
-    { name: "name", label: "이름", required: true, max: 120 }, { name: "homeName", label: "홈 표시 이름", required: true, max: 120 }, { name: "lead", label: "한 줄 소개", max: 300 }, { name: "homeRole", label: "홈 역할 소개", max: 300 },
+    { name: "name", label: "이름", required: true, max: 120 }, { name: "lead", label: "한 줄 소개", max: 300 },
     { name: "bioTitle", label: "자기소개 제목", max: 160 }, { name: "bio", label: "자기소개", type: "textarea" }, { name: "interestsTitle", label: "관심 분야 제목", max: 160 }, { name: "interests", label: "관심 분야", type: "textarea" }, { name: "workStyleTitle", label: "작업 방식 제목", max: 160 }, { name: "workStyle", label: "작업 방식", type: "textarea" }, { name: "resume", label: "이력서 URL", type: "url" },
   ],
   contact: [{ name: "heading", label: "연락 유도 문구", required: true, max: 200 }, { name: "intro", label: "소개 문구", type: "textarea", max: 1500 }, { name: "email", label: "이메일", type: "email", max: 254 }, { name: "github", label: "GitHub URL", type: "url" }, { name: "githubLabel", label: "GitHub 표시 문구", max: 100 }, { name: "blog", label: "블로그 URL", type: "url" }, { name: "blogLabel", label: "블로그 표시 문구", max: 100 }, { name: "links", label: "추가 연락 링크", type: "links", hint: "한 줄에 표시 문구 | https://주소" }],

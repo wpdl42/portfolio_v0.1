@@ -546,11 +546,6 @@ export function OrbExperience({
       >
         /J
       </Link>
-      <div className="orb-identity" data-navigation-content>
-        <p>{content.about.homeName}</p>
-        <span>{content.about.homeRole}</span>
-      </div>
-
       <div
         className="orb-scene"
         ref={sceneRef}

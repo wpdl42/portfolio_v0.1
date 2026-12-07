@@ -7,12 +7,15 @@ import { cmsFields, cmsNavigation, cmsLabels, canDeleteCmsKind, parseCmsValues, 
 import type { CmsItem } from "@/lib/cms/types"
 import { useUnsavedNavigation } from "@/hooks/useUnsavedNavigation"
 import { CmsConfirmDialog } from "@/components/CmsConfirmDialog"
+import { CmsProjectLinks, type CmsProjectOption } from "@/components/CmsProjectLinks"
 
 function ImagePreview({ src }: { src: string }) {
   const [failed, setFailed] = useState(false)
   return failed ? <p className="cms-field-error">이미지를 불러오지 못했습니다. URL을 확인해 주세요.</p> : <Image src={src} alt="프로젝트 썸네일 미리보기" width={720} height={360} unoptimized onError={() => setFailed(true)} className="cms-thumbnail" />
 }
-export function CmsManager({ kind, initialItems, expiresAt }: { kind: CmsKind; initialItems: CmsItem[]; expiresAt: string }) {
+export type CmsEditorSection = { title: string; description: string; href: string; active: boolean }
+
+export function CmsManager({ kind, initialItems, expiresAt, navigationKind = kind, sections, relatedProjects = [] }: { kind: CmsKind; initialItems: CmsItem[]; expiresAt: string; navigationKind?: CmsKind; sections?: CmsEditorSection[]; relatedProjects?: CmsProjectOption[] }) {
   const router = useRouter()
   const [items, setItems] = useState(initialItems)
   const [selected, setSelected] = useState<CmsItem | null>(initialItems[0] ?? null)
@@ -96,18 +99,23 @@ export function CmsManager({ kind, initialItems, expiresAt }: { kind: CmsKind; i
   const previewUrl = kind === "projects" && selected ? `/projects/${selected.key}` : kind === "notes" && selected ? `/notes/${String(selected.data.slug)}` : `/?category=${kind === "categories" ? "projects" : kind === "contact" ? "about" : kind}&view=expanded`
   const thumbnail = values.thumbnail
   return <div className="cms-admin">
-    <header className="cms-admin-header"><div><p className="cms-eyebrow">PORTFOLIO CONTENT</p><h1>{cmsLabels[kind]} 관리</h1></div><div><Link href="/" onClick={navigate}>홈</Link><a href={previewUrl} target="_blank" rel="noreferrer">공개 화면 ↗</a><button type="button" disabled={busy} onClick={logout}>로그아웃</button></div></header>
-    <nav className="cms-admin-nav" aria-label="콘텐츠 종류">{cmsNavigation.map(section => <Link key={section} href={`/admin/${section}`} aria-current={kind === section ? "page" : undefined} onClick={navigate}>{cmsLabels[section]}</Link>)}<Link href="/admin/lounge" onClick={navigate}>Lounge</Link><Link href="/admin/trash" onClick={navigate}>휴지통</Link></nav>
+    <header className="cms-admin-header"><div><p className="cms-eyebrow">PORTFOLIO CONTENT</p><h1>{cmsLabels[navigationKind]} 관리</h1></div><div><Link href="/" onClick={navigate}>홈</Link><a href={previewUrl} target="_blank" rel="noreferrer">공개 화면 ↗</a><button type="button" disabled={busy} onClick={logout}>로그아웃</button></div></header>
+    <nav className="cms-admin-nav" aria-label="콘텐츠 종류">{cmsNavigation.map(section => <Link key={section} href={`/admin/${section}`} aria-current={navigationKind === section ? "page" : undefined} onClick={navigate}>{cmsLabels[section]}</Link>)}<Link href="/admin/lounge" onClick={navigate}>Lounge</Link><Link href="/admin/trash" onClick={navigate}>휴지통</Link></nav>
     {expired && <p className="cms-alert" role="alert">관리자 세션이 만료되었습니다. 입력 내용은 유지됩니다. <a href={`/admin/login?returnTo=/admin/${kind}`} target="_blank" rel="noreferrer">새 탭에서 다시 로그인 ↗</a> 후 저장을 다시 눌러 주세요.</p>}
     <div className="cms-admin-grid"><aside className="cms-items" aria-label="편집 항목">
-      {!singleton && <button type="button" className="cms-add" disabled={busy} onClick={() => choose(null)}>+ 새 항목 추가</button>}
-      {!items.length && <p>{singleton ? "초기 이전 스크립트로 기본 설정을 준비해 주세요." : "등록된 항목이 없습니다."}</p>}
-      {items.map(item => <button type="button" key={item.key} aria-pressed={selected?.key === item.key} disabled={busy} onClick={() => choose(item)}><strong>{String(item.data.title ?? item.data.name ?? item.data.label ?? item.data.heading ?? cmsLabels[kind])}</strong><small>{kind === "projects" ? `ID ${item.key} · ` : ""}{item.data.visibility === "private" ? "비공개" : "공개"} · v{item.version}</small></button>)}
+      {sections ? sections.map(section => section.active
+        ? <button type="button" key={section.href} aria-current="page" disabled={busy} onClick={() => choose(selected)}><strong>{section.title}</strong><small>{section.description}</small></button>
+        : <Link key={section.href} href={section.href} aria-disabled={busy || undefined} onClick={navigate}><strong>{section.title}</strong><small>{section.description}</small></Link>)
+        : <>{!singleton && <button type="button" className="cms-add" disabled={busy} onClick={() => choose(null)}>+ 새 항목 추가</button>}
+          {!items.length && <p>{singleton ? "초기 이전 스크립트로 기본 설정을 준비해 주세요." : "등록된 항목이 없습니다."}</p>}
+          {items.map(item => <button type="button" key={item.key} aria-pressed={selected?.key === item.key} disabled={busy} onClick={() => choose(item)}><strong>{String(item.data.title ?? item.data.name ?? item.data.label ?? item.data.heading ?? cmsLabels[kind])}</strong><small>{kind === "projects" ? `ID ${item.key} · ` : ""}{item.data.visibility === "private" ? "비공개" : "공개"} · v{item.version}</small></button>)}</>}
     </aside><section className="cms-form-panel">
       <div className="cms-form-heading"><h2>{selected ? "내용 수정" : "새 항목"}</h2><span>{dirty ? "저장하지 않은 변경 사항" : selected?.updatedAt ? `수정: ${new Date(selected.updatedAt).toLocaleString("ko-KR")}` : "입력 후 저장해 주세요."}</span></div>
       {selected && <p className="cms-item-key">고유 식별자: {selected.key} {kind === "categories" && "· 표시 이름과 별개로 URL과 연결을 유지합니다."}</p>}
       <form className="cms-fields" onSubmit={save} noValidate>
-        {cmsFields[kind].map(field => <label className={`cms-field ${["textarea","lines","links"].includes(field.type ?? "") ? "cms-field-wide" : ""}`} key={field.name} htmlFor={`cms-${field.name}`}><span>{field.label}{field.required && <small>필수</small>}</span>
+        {cmsFields[kind].map(field => kind === "skills" && field.name === "projectIds"
+          ? <CmsProjectLinks key={field.name} projects={relatedProjects} value={values.projectIds} disabled={busy} error={errors.projectIds} hint={field.hint} onChange={value => { setValues(current => ({ ...current, projectIds: value })); setMessage("") }} />
+          : <label className={`cms-field ${["textarea","lines","links"].includes(field.type ?? "") ? "cms-field-wide" : ""}`} key={field.name} htmlFor={`cms-${field.name}`}><span>{field.label}{field.required && <small>필수</small>}</span>
           {field.type === "select" ? <select id={`cms-${field.name}`} value={values[field.name]} onChange={event => { setValues(current => ({ ...current, [field.name]: event.target.value })); setMessage("") }} disabled={busy}>{field.options?.map(value => <option key={value} value={value}>{value === "public" ? "공개" : value === "private" ? "비공개" : value === "personal" ? "개인" : value === "team" ? "팀" : value === "experiment" ? "실험 작업" : value === "project" ? "프로젝트" : value || "표시하지 않음"}</option>)}</select> : ["textarea","lines","links"].includes(field.type ?? "") ? <textarea id={`cms-${field.name}`} value={values[field.name]} onChange={event => { setValues(current => ({ ...current, [field.name]: event.target.value })); setMessage("") }} rows={field.type === "textarea" ? 6 : 4} disabled={busy} required={field.required} aria-invalid={!!errors[field.name]} aria-describedby={`hint-${field.name}`} maxLength={field.max ?? 20000} /> : <input id={`cms-${field.name}`} type={field.type === "number" ? "number" : field.type === "date" ? "date" : field.type === "color" ? "color" : field.type === "email" ? "email" : "text"} value={values[field.name]} onChange={event => { setValues(current => ({ ...current, [field.name]: event.target.value })); setMessage("") }} min={field.type === "number" ? 0 : undefined} max={field.type === "number" ? 1000000 : undefined} required={field.required} disabled={busy} aria-invalid={!!errors[field.name]} aria-describedby={`hint-${field.name}`} maxLength={field.max ?? 20000} />}
           <small id={`hint-${field.name}`} className={errors[field.name] ? "cms-field-error" : ""}>{errors[field.name] || field.hint || (["tags","ids"].includes(field.type ?? "") ? "쉼표로 구분합니다." : field.type === "lines" ? "한 줄에 한 항목을 입력합니다." : "")}</small>
         </label>)}

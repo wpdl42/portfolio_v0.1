@@ -236,7 +236,7 @@ async function checkTransitions() {
 
 async function checkArtwork() {
   await navigate()
-  assert.match(await evaluate('document.querySelector(".orb-identity").textContent'), /Jang Jumin/)
+  assert.equal(await evaluate('document.querySelector(".orb-identity") === null'), true)
   const logo = await evaluate('(()=>{const r=document.querySelector(".orb-wordmark").getBoundingClientRect();return {width:r.width,height:r.height}})()')
   assert.ok(logo.width >= 44 && logo.height >= 44)
   await pause(500)

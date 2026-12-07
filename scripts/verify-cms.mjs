@@ -110,12 +110,13 @@ async function checkApi() {
 async function checkBrowser({project}) {
   browser=await openTestBrowser({ skipEntrance: true })
   const {goto,wait,evaluate,fill,click,press,viewport,send}=browser
-  await goto(`${base}/admin/projects`); await wait('!!document.querySelector(".cms-login")')
+  await goto(`${base}/admin/contact`); await wait('!!document.querySelector(".cms-login")')
   const password='input[type=password]'
   await fill(password,'wrong-code'); await click('.cms-login button[type=submit]'); await wait('!!document.querySelector(".cms-login [role=alert]").textContent && !document.querySelector(".cms-login input").disabled')
   await fill(password,testCode); await click('.cms-login button[type=submit]');
   try { await wait('!!document.querySelector(".cms-admin")') } catch(error) { console.log('Login diagnostic',await evaluate('({url:location.pathname,notice:document.querySelector(".cms-login [role=alert]")?.textContent,sessionCookieVisible:document.cookie.includes("portfolio-admin")})')); throw error }
   assert.ok(await evaluate('document.cookie.indexOf("portfolio-admin")===-1'),'Session must not be readable from JavaScript')
+  await wait('location.pathname==="/admin/about" && new URLSearchParams(location.search).get("section")==="contact" && !!document.querySelector("#cms-email")')
   // Check every editor using its actual controlled form, save, and a full reload.
   const fields={projects:['title','CMS Browser Project'],skills:['description','CMS Browser skill experience'],journey:['description','CMS Browser journey'],notes:['body','CMS Browser note'],about:['bio','CMS Browser about'],contact:['intro','CMS Browser contact'],categories:['summary','CMS Browser category summary']}
   async function selectPublished(kind) {
@@ -138,12 +139,70 @@ async function checkBrowser({project}) {
     await wait('document.querySelector(".cms-save-bar [role=status]").textContent.includes("MongoDB에 저장")')
     await goto(`${base}/admin/${kind}`); await wait('!!document.querySelector(".cms-admin")'); await selectPublished(kind); await wait(`document.getElementById(${JSON.stringify('cms-'+field)})?.value===${JSON.stringify(value)}`)
   }
-  await goto(`${base}/admin/contact-links`);await wait('location.pathname==="/admin/contact" && !!document.querySelector("#cms-github")')
+  await goto(`${base}/admin/skills`);await selectPublished('skills')
+  const linkedSkill=(await list('skills')).find(item=>item.data.visibility==='public')
+  assert.ok(linkedSkill)
+  await evaluate(`[...document.querySelectorAll('.cms-project-options input:checked')].forEach(node=>node.click())`)
+  await click(`.cms-project-options input[value="${project.key}"]`)
+  await fill('#cms-links','Skill guide | https://example.com/skill-guide');await click('button[type=submit]')
+  await wait('document.querySelector(".cms-save-bar [role=status]").textContent.includes("MongoDB에 저장")')
+  const savedSkill=(await list('skills')).find(item=>item.key===linkedSkill.key)
+  assert.deepEqual(savedSkill.data.projectIds,[Number(project.key)])
+  assert.deepEqual(savedSkill.data.links,[{label:'Skill guide',url:'https://example.com/skill-guide'}])
+  const oldSkillForm=toFormValues('skills',savedSkill.data)
+  delete oldSkillForm.links
+  assert.equal((await save('skills',savedSkill,oldSkillForm)).status,409,'Stale Skills forms must not erase newly editable links')
+  assert.equal((await save('skills',savedSkill,{...toFormValues('skills',savedSkill.data),links:'Unsafe | javascript:alert(1)'})).status,422)
+  assert.equal((await list('skills')).find(item=>item.key===linkedSkill.key).version,savedSkill.version)
+  await goto(`${base}/admin/skills`);await selectPublished('skills')
+  assert.equal(await evaluate(`document.querySelector('.cms-project-options input[value="${project.key}"]').checked`),true)
+  assert.equal(await evaluate('document.querySelector("#cms-links").value'),'Skill guide | https://example.com/skill-guide')
+  if(process.env.PORTFOLIO_CAPTURE_DIR) { await fs.mkdir(process.env.PORTFOLIO_CAPTURE_DIR,{recursive:true}); const png=await send('Page.captureScreenshot',{format:'png'}); await fs.writeFile(`${process.env.PORTFOLIO_CAPTURE_DIR}/skills-links-desktop.png`,Buffer.from(png.data,'base64')) }
+  await goto(`${base}/?category=skills&view=expanded`);await pause(800)
+  const publishedSkillLinks=await evaluate(`(()=>{const article=[...document.querySelectorAll('.orb-skill-entry')].find(node=>node.querySelector('h3').textContent===${JSON.stringify(linkedSkill.data.name)});return [...article.querySelectorAll('a')].map(node=>({href:node.getAttribute('href'),label:node.textContent,target:node.target,rel:node.rel}))})()`)
+  assert.ok(publishedSkillLinks.some(link=>link.href===`/projects/${project.key}`))
+  assert.ok(publishedSkillLinks.some(link=>link.href==='https://example.com/skill-guide'&&link.label.includes('Skill guide')&&link.target==='_blank'&&link.rel.includes('noreferrer')))
+  await viewport(390,844);await goto(`${base}/admin/skills`);await selectPublished('skills')
+  assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth+1'))
+  await evaluate('document.querySelector("#cms-projectIds").scrollIntoView({block:"center"})')
+  if(process.env.PORTFOLIO_CAPTURE_DIR) { const png=await send('Page.captureScreenshot',{format:'png'}); await fs.writeFile(`${process.env.PORTFOLIO_CAPTURE_DIR}/skills-links-mobile.png`,Buffer.from(png.data,'base64')) }
+  await fill('#cms-links','Unsaved | javascript:alert(1)');await click('button[type=submit]')
+  assert.equal(await evaluate('document.querySelector("#cms-links").getAttribute("aria-invalid")'),'true')
+  assert.equal(await evaluate('document.querySelector("#cms-links").value'),'Unsaved | javascript:alert(1)')
+  const cancelSkill=click('.cms-save-bar > div:last-child > button[type=button]');await pause(100);await send('Page.handleJavaScriptDialog',{accept:true});await cancelSkill
+  assert.equal((await list('skills')).find(item=>item.key===linkedSkill.key).version,savedSkill.version)
+  await viewport(1440,900)
+  console.log('PASS Skills links: per-item project selection, custom label/URL, MongoDB save/reload/public links, unsafe URL rejection, stale form protection and mobile')
+  await goto(`${base}/admin/about`);await wait('!!document.querySelector("#cms-name")')
+  assert.equal(await evaluate('document.querySelectorAll(".cms-items > :is(button,a)").length'),2)
+  assert.equal(await evaluate(`!!document.querySelector('.cms-admin-nav a[href="/admin/contact"]')`),false)
+  const unchangedAbout=(await list('about'))[0], unchangedContact=(await list('contact'))[0]
+  await fill('#cms-bio','Unsaved section-switch test')
+  const denySwitch=click('.cms-items a[href="/admin/about?section=contact"]');await pause(100);await send('Page.handleJavaScriptDialog',{accept:false});await denySwitch
+  assert.equal(await evaluate('document.querySelector("#cms-bio").value'),'Unsaved section-switch test')
+  assert.equal(await evaluate('location.search'),'')
+  const allowSwitch=click('.cms-items a[href="/admin/about?section=contact"]');await pause(100);await send('Page.handleJavaScriptDialog',{accept:true});await allowSwitch
+  await wait('new URLSearchParams(location.search).get("section")==="contact" && !!document.querySelector("#cms-email")')
+  assert.equal((await list('about'))[0].version,unchangedAbout.version)
+  assert.equal((await list('contact'))[0].version,unchangedContact.version)
+  assert.equal(await evaluate('document.querySelector(".cms-admin-nav [aria-current=page]").getAttribute("href")'),'/admin/about')
+  assert.equal(await evaluate('document.querySelector(".cms-items [aria-current=page] strong").textContent'),'연락 정보')
+  if(process.env.PORTFOLIO_CAPTURE_DIR) { await fs.mkdir(process.env.PORTFOLIO_CAPTURE_DIR,{recursive:true}); const png=await send('Page.captureScreenshot',{format:'png'}); await fs.writeFile(`${process.env.PORTFOLIO_CAPTURE_DIR}/about-sidebar-desktop.png`,Buffer.from(png.data,'base64')) }
+  await goto(`${base}/admin/contact-links`);await wait('location.pathname==="/admin/about" && new URLSearchParams(location.search).get("section")==="contact" && !!document.querySelector("#cms-github")')
   await fill('#cms-email','cms-editorial@example.com');await fill('#cms-github','https://example.com/edited-github');await fill('#cms-githubLabel','Edited GitHub');await fill('#cms-blog','https://example.com/edited-blog');await fill('#cms-blogLabel','Edited Blog');await fill('#cms-links','More | https://example.com/more');await click('button[type=submit]')
   await wait('document.querySelector(".cms-save-bar [role=status]").textContent.includes("MongoDB에 저장")')
   await goto(`${base}/admin/contact`);assert.equal(await evaluate('document.querySelector("#cms-email").value'),'cms-editorial@example.com')
   const savedContact=(await list('contact'))[0].data
   assert.equal(savedContact.github,'https://example.com/edited-github');assert.equal(savedContact.blogLabel,'Edited Blog');assert.equal(savedContact.links[0].label,'More')
+  assert.equal((await list('about'))[0].version,unchangedAbout.version,'Contact saves must not overwrite the About biography')
+  await viewport(390,844);await goto(`${base}/admin/about?section=contact`);await wait('!!document.querySelector("#cms-email")')
+  assert.equal(await evaluate('document.querySelectorAll(".cms-items > :is(button,a)").length'),2)
+  assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth+1'))
+  if(process.env.PORTFOLIO_CAPTURE_DIR) { const png=await send('Page.captureScreenshot',{format:'png'}); await fs.writeFile(`${process.env.PORTFOLIO_CAPTURE_DIR}/about-sidebar-mobile.png`,Buffer.from(png.data,'base64')) }
+  await click('.cms-items a[href="/admin/about"]');await wait('!!document.querySelector("#cms-name")')
+  assert.equal(await evaluate('document.querySelector("#cms-bio").value'),'CMS Browser about')
+  await viewport(1440,900)
+  console.log('PASS grouped About: two sidebar boxes, section selection and reload, legacy redirects, dirty cancel/confirm, isolated saves, mobile layout')
   await goto(`${base}/?category=about&view=partial`);await pause(800);assert.equal(await evaluate('document.querySelector(".orb-about-type nav a").getAttribute("href")'),'https://example.com/edited-github')
   await goto(`${base}/admin/about-sections`);await wait('location.pathname==="/admin/about" && !!document.querySelector("#cms-bio")')
   // Cancel must not write. A stale version must keep the text and offer reload.

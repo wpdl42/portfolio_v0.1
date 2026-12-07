@@ -52,7 +52,7 @@ export function OrbEditorialPanel({ category, open, onClose, content, isAdmin }:
           <p className="orb-about-contact-intro">{contactDetails.intro}</p>
           <div className="orb-about-email">{contactDetails.email ? <><a href={`mailto:${contactDetails.email}`}>{contactDetails.email}</a><button onClick={copyEmail}>이메일 복사</button></> : <p>이메일 <span>등록 예정</span></p>}<span role="status" aria-live="polite">{copyStatus}</span></div>
           <nav aria-label="외부 연락 링크">{contactDetails.github && <a href={contactDetails.github} target="_blank" rel="noreferrer">{contactDetails.githubLabel || "GitHub"} <span>새 탭 ↗</span></a>}{contactDetails.blog && <a href={contactDetails.blog} target="_blank" rel="noreferrer">{contactDetails.blogLabel || "Blog"} <span>새 탭 ↗</span></a>}{(contactDetails.links ?? []).map(link => <a key={link.url} href={link.url} target="_blank" rel="noreferrer">{link.label} <span>새 탭 ↗</span></a>)}</nav>
-          {isAdmin && <Link className="cms-edit-link" href="/admin/contact">연락 정보 편집</Link>}
+          {isAdmin && <Link className="cms-edit-link" href="/admin/about?section=contact">연락 정보 편집</Link>}
         </section>
       </div>}
     </div>

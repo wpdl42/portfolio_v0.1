@@ -13,9 +13,9 @@ export default async function LoginPage({
   const returnTo = (await searchParams).returnTo
   const target =
     returnTo &&
-    /^\/admin\/(?:projects|skills|journey|notes|about|contact|categories|trash|lounge)$/.test(
+    (/^\/admin\/(?:projects|skills|journey|notes|about|contact|categories|trash|lounge)$/.test(
       returnTo,
-    )
+    ) || returnTo === "/admin/about?section=contact")
       ? returnTo
       : "/admin/projects"
   if (await readAdminSession()) redirect(target)

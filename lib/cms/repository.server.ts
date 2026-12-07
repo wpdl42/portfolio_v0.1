@@ -49,6 +49,7 @@ export async function listAdminContent(kind: CmsKind, deleted = false): Promise<
   return (await db.collection<ContentDocument>("portfolio_content").find({ kind, ...deletionFilter }, { maxTimeMS: 5000 }).sort({ "data.order": 1, _id: 1 }).limit(1000).toArray()).map(contentItem)
 }
 export async function saveCmsContent(kind: CmsKind, values: unknown, key?: string, version?: number) {
+  if (kind === "skills" && key && values && typeof values === "object" && !Object.hasOwn(values, "links")) throw new CmsError(409, "Skills 관리 화면이 변경되었습니다. 페이지를 새로고침한 뒤 다시 저장해 주세요.")
   // Reject the previous two-field Contact form so an open stale tab cannot clear links.
   if (kind === "contact" && key && values && typeof values === "object" && cmsFields.contact.some(field => !Object.hasOwn(values, field.name))) throw new CmsError(409, "Contact 관리 화면이 변경되었습니다. 페이지를 새로고침한 뒤 다시 저장해 주세요.")
   const parsed = parseCmsValues(kind, values)
