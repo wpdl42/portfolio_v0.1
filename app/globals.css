@@ -22,6 +22,20 @@
 
 * {
   box-sizing: border-box;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Keep selection and native clipboard actions available while editing. */
+input,
+textarea,
+select,
+[contenteditable]:not([contenteditable="false"]),
+:read-write {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
 }
 
 /* Hide the scrollbar on the document and every nested scroll container.
