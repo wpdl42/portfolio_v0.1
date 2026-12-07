@@ -2,7 +2,7 @@ export type LoungeScope = "public" | "mine" | "all" | "trash"
 export type LoungeThread = {
   id: string; title: string; nickname: string; isOwner: boolean; isSecret: boolean
   createdAt: string; updatedAt: string; deletedAt: string | null; version: number
-  status: "waiting" | "answered"; canManage: boolean; canReply: boolean
+  status: "waiting" | "answered" | null; canRead: boolean; canManage: boolean; canReply: boolean
 }
 export type LoungeMessage = {
   id: string; nickname: string; isOwner: boolean; body: string; createdAt: string; updatedAt: string

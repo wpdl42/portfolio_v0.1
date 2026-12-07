@@ -10,11 +10,13 @@ import { loungeError, loungeRequest, LoungeRequestError } from "./api"
 import { loungeBackEvent, useLoungeNavigationGuard } from "@/hooks/useLoungeNavigationGuard"
 import { hasNavigationDialog } from "@/lib/background-navigation"
 
+type LoungeListScope = Exclude<LoungeScope, "all">
+
 export function Lounge() {
   const root = useRef<HTMLDivElement>(null)
   const [viewer, setViewer] = useState<GuestbookViewer | null>(null), [sessionLoading, setSessionLoading] = useState(true)
   const [screen, setScreen] = useState<"list" | "new" | "detail">("list"), [threadId, setThreadId] = useState<string | null>(null)
-  const [scope, setScope] = useState<LoungeScope>("public"), [authFor, setAuthFor] = useState<"new" | null>(null)
+  const [scope, setScope] = useState<LoungeListScope>("public"), [authFor, setAuthFor] = useState<"new" | null>(null)
   const [page, setPage] = useState<LoungePage>({ threads: [], nextCursor: null }), [detail, setDetail] = useState<LoungeDetail | null>(null)
   const [search, setSearch] = useState(""), [query, setQuery] = useState(""), [revision, setRevision] = useState(0)
   const [loading, setLoading] = useState(true), [busy, setBusy] = useState(false), [error, setError] = useState(""), [status, setStatus] = useState("")
@@ -40,7 +42,7 @@ export function Lounge() {
     }
     const onPopState = () => syncRoute(true)
     window.addEventListener("popstate", onPopState)
-    loungeRequest<{ viewer: GuestbookViewer | null }>("/session", { signal: controller.signal }).then(result => { setViewer(result.viewer); if (result.viewer?.isOwner && new URLSearchParams(location.search).get("scope") === "all") setScope("all") }).catch(error => { if (!controller.signal.aborted) setError(loungeError(error)) }).finally(() => { if (!controller.signal.aborted) { setSessionLoading(false); syncRoute() } })
+    loungeRequest<{ viewer: GuestbookViewer | null }>("/session", { signal: controller.signal }).then(result => { setViewer(result.viewer) }).catch(error => { if (!controller.signal.aborted) setError(loungeError(error)) }).finally(() => { if (!controller.signal.aborted) { setSessionLoading(false); syncRoute() } })
     const viewport = window.visualViewport
     const frame = root.current?.closest<HTMLElement>(".orb-editorial")
     const resize = () => { frame?.style.setProperty("--lounge-height", `${viewport?.height ?? innerHeight}px`); frame?.style.setProperty("--lounge-top", `${viewport?.offsetTop ?? 0}px`) }
@@ -118,7 +120,7 @@ export function Lounge() {
     window.addEventListener(loungeBackEvent, previous)
     return () => window.removeEventListener(loungeBackEvent, previous)
   }, [screen, back])
-  function chooseScope(next: LoungeScope) {
+  function chooseScope(next: LoungeListScope) {
     listCount.current = 0; restoreList.current = false
     setScope(next); setLoading(true); setRevision(value => value + 1); setError(""); setAuthFor(null)
   }
@@ -188,9 +190,12 @@ export function Lounge() {
     {screen === "new" ? <LoungeCompose draft={draft} onChange={setDraft} onSubmit={submit} onCancel={() => back()} busy={busy} authenticated={!!viewer} /> : screen === "detail" ? <>
       {loading || sessionLoading ? <p role="status">대화를 불러오는 중입니다.</p> : detail ? <LoungeConversation key={detail.thread.id} detail={detail} authenticated={!!viewer} onLogin={() => { setViewer(null); setStatus("로그인은 ‘새 이야기’에서 할 수 있어요.") }} onBack={() => back()} onChange={setDetail} onDraftState={setConversationState} onDeleted={() => { setStatus("휴지통으로 이동했습니다."); back(true) }} /> : <div className="lounge-not-found"><h2>{detailMissing ? "이야기를 찾을 수 없습니다." : "대화를 불러오지 못했습니다."}</h2><p>{detailMissing ? "삭제되었거나 읽을 권한이 없는 이야기입니다." : "연결 상태를 확인하고 다시 시도해 주세요."}</p><button type="button" onClick={() => back()}>목록으로</button><button type="button" onClick={() => { setLoading(true); setRevision(value => value + 1) }}>다시 불러오기</button>{!viewer && <p>로그인은 ‘새 이야기’에서 할 수 있어요.</p>}</div>}
     </> : <section className="lounge-list" aria-label="이야기 목록">
-      <div className="lounge-list-toolbar"><button type="button" className="lounge-new" onClick={startNew} disabled={busy || sessionLoading}>+ 새 이야기</button><div role="group" aria-label="이야기 범위">{(["public", "mine", ...(viewer?.isOwner ? ["all"] : []), ...(viewer ? ["trash"] : [])] as LoungeScope[]).map(item => <button type="button" key={item} aria-pressed={scope === item} onClick={() => chooseScope(item)} disabled={busy}>{({ public: "공개글", mine: "내 글", all: "전체 글", trash: "휴지통" })[item]}</button>)}</div></div>
+      <div className="lounge-list-toolbar"><button type="button" className="lounge-new" onClick={startNew} disabled={busy || sessionLoading}>+ 새 이야기</button><div role="group" aria-label="이야기 범위">{(["public", "mine", ...(viewer ? ["trash"] : [])] as LoungeListScope[]).map(item => <button type="button" key={item} aria-pressed={scope === item} onClick={() => chooseScope(item)} disabled={busy}>{({ public: "전체글", mine: "내 글", trash: "휴지통" })[item]}</button>)}</div></div>
       <details className="lounge-search-disclosure"><summary>제목 검색</summary><form className="lounge-search" role="search" onSubmit={event => { event.preventDefault(); setQuery(search.trim()); setLoading(true); setRevision(value => value + 1) }}><label htmlFor="lounge-search">제목 검색</label><input id="lounge-search" type="search" value={search} onChange={event => setSearch(event.target.value)} maxLength={80} /><button type="submit" disabled={busy}>검색</button><button type="button" disabled={busy} onClick={() => { setLoading(true); setRevision(value => value + 1) }}>새로고침</button></form></details>
-      {loginRequired ? <p className="lounge-signin-note" role="status">내 글은 로그인 후 확인할 수 있어요. ‘새 이야기’에서 로그인해 주세요.</p> : loading || sessionLoading ? <p role="status">이야기를 불러오는 중입니다.</p> : <><ol>{page.threads.map(thread => <li key={thread.id}>{scope === "trash" ? <div className="lounge-trash-row"><span>{thread.isSecret && "🔒 "}{thread.title}</span><button type="button" disabled={busy} onClick={() => restore(thread)}>복원</button></div> : <button type="button" className="lounge-thread" data-thread-id={thread.id} onClick={() => openThread(thread.id)}><span className="lounge-thread-title">{thread.isSecret && <span aria-label="비밀글">🔒 </span>}{thread.title}</span><span className="lounge-thread-meta"><span>{thread.nickname}</span><time dateTime={thread.createdAt}>{loungeDate(thread.createdAt)}</time></span><span className="lounge-row-badges">{thread.isSecret && <span className="lounge-secret-badge">비밀글</span>}<span className="lounge-answer-badge" data-answered={thread.status === "answered"}>{thread.status === "answered" ? "답변 완료" : "답변 대기"}</span></span></button>}</li>)}</ol>{!page.threads.length && !error && <p>아직 이야기가 없습니다. 새 이야기를 남겨보세요.</p>}{page.nextCursor && <button type="button" className="guestbook-more" disabled={busy} onClick={more}>이야기 더 보기</button>}<p className="lounge-list-note">ⓘ 비밀글은 작성자와 관리자만 확인할 수 있어요.</p></>}
+      {loginRequired ? <p className="lounge-signin-note" role="status">내 글은 로그인 후 확인할 수 있어요. ‘새 이야기’에서 로그인해 주세요.</p> : loading || sessionLoading ? <p role="status">이야기를 불러오는 중입니다.</p> : <><ol>{page.threads.map(thread => <li key={thread.id}>{scope === "trash" ? <div className="lounge-trash-row"><span>{thread.isSecret && "🔒 "}{thread.title}</span><button type="button" disabled={busy} onClick={() => restore(thread)}>복원</button></div> : <button type="button" className="lounge-thread" data-thread-id={thread.id} data-locked={thread.canRead === false || undefined} onClick={() => {
+        if (thread.canRead === false) { setStatus("비밀글의 제목과 내용은 작성자 본인과 관리자만 읽을 수 있어요."); return }
+        openThread(thread.id)
+      }}><span className="lounge-thread-title">{thread.isSecret && <span aria-label="비밀글">🔒 </span>}{thread.title}</span><span className="lounge-thread-meta">{thread.canRead !== false && <span>{thread.nickname}</span>}<time dateTime={thread.createdAt}>{loungeDate(thread.createdAt)}</time></span><span className="lounge-row-badges">{thread.isSecret && <span className="lounge-secret-badge">비밀글</span>}{thread.status && <span className="lounge-answer-badge" data-answered={thread.status === "answered"}>{thread.status === "answered" ? "답변 완료" : "답변 대기"}</span>}</span></button>}</li>)}</ol>{!page.threads.length && !error && <p>아직 이야기가 없습니다. 새 이야기를 남겨보세요.</p>}{page.nextCursor && <button type="button" className="guestbook-more" disabled={busy} onClick={more}>이야기 더 보기</button>}<p className="lounge-list-note">ⓘ 비밀글도 목록에 표시되며, 제목과 내용은 작성자와 관리자만 확인할 수 있어요.</p></>}
     </section>}
     </div>
   </div>

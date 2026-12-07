@@ -56,11 +56,16 @@ async function allowedThread(id: string, identity: GuestIdentity | null, session
   return row
 }
 async function summary(row: StoredThread, identity: GuestIdentity | null): Promise<LoungeThread> {
+  if (row.isSecret && !manages(row, identity)) {
+    // The public list may show that a story exists, never its private fields
+    // or conversation activity. Do not query its messages for a locked row.
+    return { id: row._id.toHexString(), title: "비밀글", nickname: "", isOwner: false, isSecret: true, createdAt: row.createdAt.toISOString(), updatedAt: row.createdAt.toISOString(), deletedAt: null, version: 0, status: null, canRead: false, canManage: false, canReply: false }
+  }
   const messages = (await database()).collection<StoredMessage>("lounge_messages")
   const last = await messages.find({ threadId: row._id, deletedAt: null }, { projection: { isOwner: 1, createdAt: 1 }, maxTimeMS: 5000 }).sort({ createdAt: -1, _id: -1 }).limit(1).next()
   // An administrator's initial post is still a new story, not an answer.
   const preceding = last?.isOwner ? await messages.findOne({ threadId: row._id, $or: [{ createdAt: { $lt: last.createdAt } }, { createdAt: last.createdAt, _id: { $lt: last._id } }] }, { projection: { _id: 1 }, maxTimeMS: 5000 }) : null
-  return { id: row._id.toHexString(), title: row.title, nickname: row.nickname, isOwner: row.isOwner, isSecret: row.isSecret, createdAt: row.createdAt.toISOString(), updatedAt: row.updatedAt.toISOString(), deletedAt: row.deletedAt?.toISOString() ?? null, version: row.version, status: last?.isOwner && preceding ? "answered" : "waiting", canManage: manages(row, identity), canReply: !row.deletedAt && manages(row, identity) }
+  return { id: row._id.toHexString(), title: row.title, nickname: row.nickname, isOwner: row.isOwner, isSecret: row.isSecret, createdAt: row.createdAt.toISOString(), updatedAt: row.updatedAt.toISOString(), deletedAt: row.deletedAt?.toISOString() ?? null, version: row.version, status: last?.isOwner && preceding ? "answered" : "waiting", canRead: true, canManage: manages(row, identity), canReply: !row.deletedAt && manages(row, identity) }
 }
 const publicMessage = (row: StoredMessage, identity: GuestIdentity | null): LoungeMessage => ({ id: row._id.toHexString(), nickname: row.nickname, isOwner: row.isOwner, body: row.body, createdAt: row.createdAt.toISOString(), updatedAt: row.updatedAt.toISOString(), deletedAt: row.deletedAt?.toISOString() ?? null, version: row.version, canManage: manages(row, identity) })
 
@@ -73,7 +78,7 @@ export async function listLounge(params: URLSearchParams) {
   const before = params.get("before"), query = params.get("q")?.trim() ?? ""
   if (query.length > 80) throw new CmsError(422, "검색어는 80자 이하로 입력해 주세요.")
   const filter: Filter<StoredThread> = {
-    ...(scope === "public" ? { isSecret: false } : scope === "mine" || scope === "trash" && !identity?.isOwner ? { userId: identity!.userId } : {}),
+    ...(scope === "public" ? query ? access(identity) : {} : scope === "mine" || scope === "trash" && !identity?.isOwner ? { userId: identity!.userId } : {}),
     deletedAt: scope === "trash" ? { $type: "date" } : null,
     ...(before ? { _id: { $lt: objectId(before) } } : {}),
     ...(query ? { title: { $regex: query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" } } : {}),

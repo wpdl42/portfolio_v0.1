@@ -21,7 +21,9 @@ export function CmsManager({ kind, initialItems, expiresAt, navigationKind = kin
   const [selected, setSelected] = useState<CmsItem | null>(initialItems[0] ?? null)
   const [values, setValues] = useState(() => toFormValues(kind, initialItems[0]?.data))
   const [baseline, setBaseline] = useState(() => JSON.stringify(values))
-  const [errors, setErrors] = useState<Record<string, string>>({}), [busy, setBusy] = useState(false), [message, setMessage] = useState("")
+  const [errors, setErrors] = useState<Record<string, string>>({}), [working, setBusy] = useState(false), [message, setMessage] = useState("")
+  const [capturing, setCapturing] = useState(false)
+  const busy = working || capturing
   const [expired, setExpired] = useState(false), [conflict, setConflict] = useState(false)
   const [deleting, setDeleting] = useState(false), [deleteError, setDeleteError] = useState("")
   const submitting = useRef(false)
@@ -78,6 +80,25 @@ export function CmsManager({ kind, initialItems, expiresAt, navigationKind = kin
     } catch { setMessage("최신 내용을 불러오지 못했습니다. 입력 내용은 유지됩니다.") }
     finally { setBusy(false) }
   }
+  async function capture() {
+    if (busy || submitting.current) return
+    if (!values.link || !safeContentUrl(values.link)) {
+      setErrors(current => ({ ...current, link: "캡처할 사이트의 배포 주소를 먼저 입력해 주세요." }))
+      document.getElementById("cms-link")?.focus()
+      return
+    }
+    submitting.current = true; setCapturing(true); setMessage("공개 메인 화면을 캡처하고 있습니다…")
+    try {
+      const response = await fetch("/api/admin/thumbnails", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: values.link }), signal: AbortSignal.timeout(55000) })
+      const result = await response.json()
+      if (!response.ok) { setMessage(result.error || "캡처하지 못했습니다. 기존 썸네일은 유지됩니다."); if (response.status === 401) setExpired(true); return }
+      if (typeof result.thumbnail !== "string" || !/^\/images\/project-thumbnails\/[a-f\d]{64}$/.test(result.thumbnail)) throw new Error("Invalid thumbnail response")
+      setValues(current => ({ ...current, thumbnail: result.thumbnail }))
+      setErrors(current => { const next = { ...current }; delete next.thumbnail; delete next.link; return next })
+      setMessage("캡처 이미지를 불러왔습니다. 미리보기를 확인한 뒤 저장하면 프로젝트에 반영됩니다.")
+    } catch { setMessage("캡처를 완료하지 못했습니다. 기존 입력은 유지됩니다. 다시 시도하거나 이미지 URL을 직접 입력해 주세요.") }
+    finally { submitting.current = false; setCapturing(false) }
+  }
   async function logout() {
     if (busy || !allowLeave()) return
     setBusy(true)
@@ -119,9 +140,10 @@ export function CmsManager({ kind, initialItems, expiresAt, navigationKind = kin
           {field.type === "select" ? <select id={`cms-${field.name}`} value={values[field.name]} onChange={event => { setValues(current => ({ ...current, [field.name]: event.target.value })); setMessage("") }} disabled={busy}>{field.options?.map(value => <option key={value} value={value}>{value === "public" ? "공개" : value === "private" ? "비공개" : value === "personal" ? "개인" : value === "team" ? "팀" : value === "experiment" ? "실험 작업" : value === "project" ? "프로젝트" : value || "표시하지 않음"}</option>)}</select> : ["textarea","lines","links"].includes(field.type ?? "") ? <textarea id={`cms-${field.name}`} value={values[field.name]} onChange={event => { setValues(current => ({ ...current, [field.name]: event.target.value })); setMessage("") }} rows={field.type === "textarea" ? 6 : 4} disabled={busy} required={field.required} aria-invalid={!!errors[field.name]} aria-describedby={`hint-${field.name}`} maxLength={field.max ?? 20000} /> : <input id={`cms-${field.name}`} type={field.type === "number" ? "number" : field.type === "date" ? "date" : field.type === "color" ? "color" : field.type === "email" ? "email" : "text"} value={values[field.name]} onChange={event => { setValues(current => ({ ...current, [field.name]: event.target.value })); setMessage("") }} min={field.type === "number" ? 0 : undefined} max={field.type === "number" ? 1000000 : undefined} required={field.required} disabled={busy} aria-invalid={!!errors[field.name]} aria-describedby={`hint-${field.name}`} maxLength={field.max ?? 20000} />}
           <small id={`hint-${field.name}`} className={errors[field.name] ? "cms-field-error" : ""}>{errors[field.name] || field.hint || (["tags","ids"].includes(field.type ?? "") ? "쉼표로 구분합니다." : field.type === "lines" ? "한 줄에 한 항목을 입력합니다." : "")}</small>
         </label>)}
+        {kind === "projects" && <div className="cms-thumbnail-capture cms-field-wide"><div><strong>배포 사이트 썸네일</strong><p>입력한 배포 주소의 공개 첫 화면을 가져옵니다. 로그인한 화면은 사용하지 않습니다.</p></div><button type="button" onClick={capture} disabled={busy} aria-describedby="cms-capture-hint">{capturing ? "화면 캡처 중…" : "썸네일 가져오기"}</button><small id="cms-capture-hint">이미지 URL을 직접 입력할 수도 있습니다. 캡처 후 저장을 눌러 프로젝트에 적용하세요.</small></div>}
         {thumbnail && safeContentUrl(thumbnail,true) && <div className="cms-field-wide"><ImagePreview key={thumbnail} src={thumbnail} /></div>}
         {kind === "about" && values.resume && safeContentUrl(values.resume) && <a href={values.resume} target="_blank" rel="noreferrer">이력서 미리보기 ↗</a>}
-        <footer className="cms-save-bar"><div><p role="status" aria-live="polite">{message || errors._form || (busy ? "저장 중…" : "저장 버튼을 누르면 MongoDB에 반영됩니다.")}</p>{conflict && <button type="button" onClick={reload} disabled={busy}>최신 내용 불러오기</button>}</div><div><button type="button" disabled={busy} onClick={() => choose(selected)}>취소</button><button type="submit" className="cms-primary" disabled={busy || singleton && !selected}>{busy ? "저장 중…" : "저장"}</button></div></footer>
+        <footer className="cms-save-bar"><div><p role="status" aria-live="polite">{message || errors._form || (busy ? "저장 중…" : "저장 버튼을 누르면 MongoDB에 반영됩니다.")}</p>{conflict && <button type="button" onClick={reload} disabled={busy}>최신 내용 불러오기</button>}</div><div><button type="button" disabled={busy} onClick={() => choose(selected)}>취소</button><button type="submit" className="cms-primary" disabled={busy || singleton && !selected}>{capturing ? "캡처 중…" : busy ? "저장 중…" : "저장"}</button></div></footer>
         {selected && canDeleteCmsKind(kind) && <div className="cms-delete-area cms-field-wide"><p>이 항목을 공개 화면에서 내리고 휴지통에 보관합니다.</p><button type="button" className="cms-danger cms-delete-open" disabled={busy} onClick={() => { setDeleteError(""); setDeleting(true) }}>이 항목 삭제</button></div>}
       </form>
     </section></div>

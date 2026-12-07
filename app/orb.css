@@ -1919,6 +1919,20 @@
 .orb-editorial-contact[data-open="false"] .orb-editorial-content {
   animation: none;
 }
+.orb-editorial-contact .orb-editorial-content:has(.lounge[data-screen="detail"]) {
+  padding-bottom: 0;
+  overflow: clip;
+}
+.lounge[data-screen="detail"] {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.lounge[data-screen="detail"] > .lounge-view {
+  flex: 1;
+  min-height: 0;
+}
 .orb-about-type .orb-editorial-eyebrow {
   color: #ab795b;
 }
@@ -2236,6 +2250,9 @@
   content: "·";
   margin-right: 9px;
 }
+.lounge-thread[data-locked="true"] { cursor: help; }
+.lounge-thread[data-locked="true"] .lounge-thread-title { color: var(--lounge-muted); }
+.lounge-thread[data-locked="true"] .lounge-thread-meta time::before { content: none; }
 .lounge-row-badges {
   grid-area: badges;
   display: flex;
@@ -2325,7 +2342,19 @@
   font-weight: 650;
   color: var(--lounge-primary);
 }
-.lounge-conversation > header {
+.lounge-conversation {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.lounge-conversation-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.lounge-conversation-scroll > header {
   padding: 12px 0 22px;
   border-bottom: 1px solid var(--lounge-line);
 }
@@ -2340,11 +2369,11 @@
   color: var(--lounge-muted);
   font-size: 0.82rem;
 }
-.lounge-conversation > header .lounge-actions {
+.lounge-conversation-scroll > header .lounge-actions {
   gap: 6px;
   margin-top: 14px;
 }
-.lounge-conversation > header .lounge-actions button {
+.lounge-conversation-scroll > header .lounge-actions button {
   min-height: 36px;
   padding: 6px 10px;
   font-size: 0.72rem;
@@ -2438,12 +2467,13 @@
   justify-content: flex-end;
 }
 .lounge-reply {
-  position: sticky;
-  bottom: 0;
+  position: relative;
+  flex-shrink: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 86px;
   align-items: start;
   gap: 12px;
+  margin: 0;
   padding: 18px 0 calc(26px + env(safe-area-inset-bottom));
   background: var(--lounge-background);
   border-top: 1px solid var(--lounge-line);

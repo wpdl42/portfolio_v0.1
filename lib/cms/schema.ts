@@ -13,7 +13,7 @@ export const cmsFields: Record<CmsKind, CmsField[]> = {
     { name: "description", label: "요약", type: "textarea", required: true, max: 1500 }, { name: "role", label: "담당 역할", max: 300 }, { name: "period", label: "제작 기간", max: 160, hint: "확인된 기간만 입력합니다. 연도 미확인 등 자유 표기도 가능합니다." },
     { name: "teamType", label: "개인·팀 구분", type: "select", options: ["", "personal", "team"] }, { name: "status", label: "진행 상태", type: "select", options: ["", "진행 중", "완료", "예정"] },
     { name: "kind", label: "작업 분류", type: "select", options: ["project", "experiment"], initial: "project" }, visibility, order,
-    { name: "thumbnail", label: "썸네일 URL", type: "url", hint: "https:// 주소 또는 /images/ 경로. 실제 실행 화면만 사용하세요." },
+    { name: "thumbnail", label: "썸네일 URL", type: "url", hint: "이미지의 https:// 주소 또는 /images/ 경로입니다. 아래 ‘썸네일 가져오기’로 배포 화면을 자동 캡처할 수도 있습니다." },
     { name: "link", label: "배포 주소", type: "url" }, { name: "githubLink", label: "GitHub 주소", type: "url" },
     { name: "accent", label: "카드 테마", type: "select", options: ["blue", "orange", "green"], initial: "blue" },
     { name: "keywords", label: "검색 키워드", type: "tags" }, { name: "detail.tags", label: "기술 태그", type: "tags" },

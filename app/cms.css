@@ -236,6 +236,19 @@
   border: 1px solid #e5dcd7;
   border-radius: 12px;
 }
+.cms-thumbnail-capture {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  padding: 18px 0;
+  border-top: 1px solid #e4dcd4;
+}
+.cms-thumbnail-capture > div { flex: 1 1 240px; }
+.cms-thumbnail-capture strong { font-size: 0.85rem; }
+.cms-thumbnail-capture p,
+.cms-thumbnail-capture > small { color: #786c80; font-size: 0.75rem; line-height: 1.6; margin: 6px 0 0; }
+.cms-thumbnail-capture > small { flex-basis: 100%; }
 .cms-save-bar {
   display: flex;
   justify-content: space-between;

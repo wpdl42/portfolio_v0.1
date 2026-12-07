@@ -8,5 +8,5 @@ export const metadata = {
 export default async function LoungeAdminPage() {
   if (!(await readAdminSession()))
     redirect("/admin/login?returnTo=/admin/lounge")
-  redirect("/?category=contact&scope=all")
+  redirect("/?category=contact")
 }

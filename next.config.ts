@@ -2,6 +2,10 @@ import type { NextConfig } from "next"
 
 const nextConfig: NextConfig = {
   reactCompiler: true,
+  serverExternalPackages: ["puppeteer-core", "@sparticuz/chromium"],
+  outputFileTracingIncludes: {
+    "/api/admin/thumbnails": ["./node_modules/@sparticuz/chromium/bin/**"],
+  },
   experimental: { agentUpgrade: "security" },
   async headers() {
     return [{
