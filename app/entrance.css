@@ -268,12 +268,7 @@ html[data-orb-entered="true"] [data-entrance="checking"] .orb-entry-overlay {
   animation: none;
 }
 [data-entrance="approach"]
-  :is(
-    .orb-search-wrap,
-    .orb-wordmark,
-    .cms-home-tools,
-    .cms-load-notice
-  ) {
+  :is(.orb-search-wrap, .orb-wordmark, .cms-home-tools, .cms-load-notice) {
   opacity: 0;
 }
 /* Keep the same animation across both phases so arrival never restarts it. */
@@ -326,8 +321,7 @@ html[data-orb-entered="true"] [data-entrance="checking"] .orb-entry-overlay {
   animation: orb-entry-node 0.82s cubic-bezier(0.22, 0.61, 0.36, 1) both;
   animation-delay: var(--entry-delay);
 }
-[data-entrance="arrive"]
-  :is(.orb-wordmark, .cms-home-tools, .cms-load-notice) {
+[data-entrance="arrive"] :is(.orb-wordmark, .cms-home-tools, .cms-load-notice) {
   animation: orb-entry-label 0.32s 0.1s ease-out both;
 }
 [data-entrance="arrive"] .orb-search-wrap {

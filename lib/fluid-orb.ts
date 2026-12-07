@@ -1,6 +1,10 @@
 import { orbHoverLight, type OrbLightValues } from "@/lib/orb-lighting"
 import { orbIdleMotion, type OrbSurfaceResponse } from "@/lib/orb-surface"
-import { createOrbitalRenderer, orbitalCameraDistance, orbitalFieldOfView } from "@/lib/orb-orbits"
+import {
+  createOrbitalRenderer,
+  orbitalCameraDistance,
+  orbitalFieldOfView,
+} from "@/lib/orb-orbits"
 import { glassFragmentSource } from "@/lib/orb-glass"
 
 // Indexed sphere with a gently displaced surface and normals derived from that surface.
@@ -109,10 +113,14 @@ function sphereMesh(rows: number, columns: number) {
   const positions: number[] = []
   const indices: number[] = []
   for (let row = 0; row <= rows; row++) {
-    const theta = row / rows * Math.PI
+    const theta = (row / rows) * Math.PI
     for (let column = 0; column <= columns; column++) {
-      const phi = column / columns * Math.PI * 2
-      positions.push(Math.sin(theta) * Math.cos(phi), Math.cos(theta), Math.sin(theta) * Math.sin(phi))
+      const phi = (column / columns) * Math.PI * 2
+      positions.push(
+        Math.sin(theta) * Math.cos(phi),
+        Math.cos(theta),
+        Math.sin(theta) * Math.sin(phi),
+      )
     }
   }
   for (let row = 0; row < rows; row++) {
@@ -122,12 +130,28 @@ function sphereMesh(rows: number, columns: number) {
       indices.push(a, a + 1, b, b, a + 1, b + 1)
     }
   }
-  return { positions: new Float32Array(positions), indices: new Uint16Array(indices) }
+  return {
+    positions: new Float32Array(positions),
+    indices: new Uint16Array(indices),
+  }
 }
 
-export function createFluidRenderer(canvas: HTMLCanvasElement, compact: boolean, onFailure: (reason: string) => void, options: { spatialOrbits?: boolean } = {}) {
-  const gl = canvas.getContext("webgl", { alpha: true, antialias: true, powerPreference: "low-power", preserveDrawingBuffer: false })
-  if (!gl) { onFailure("WebGL unavailable"); return null }
+export function createFluidRenderer(
+  canvas: HTMLCanvasElement,
+  compact: boolean,
+  onFailure: (reason: string) => void,
+  options: { spatialOrbits?: boolean } = {},
+) {
+  const gl = canvas.getContext("webgl", {
+    alpha: true,
+    antialias: true,
+    powerPreference: "low-power",
+    preserveDrawingBuffer: false,
+  })
+  if (!gl) {
+    onFailure("WebGL unavailable")
+    return null
+  }
   const shaders: WebGLShader[] = []
   const buffers: WebGLBuffer[] = []
   let program: WebGLProgram | null = null
@@ -141,7 +165,10 @@ export function createFluidRenderer(canvas: HTMLCanvasElement, compact: boolean,
       shaders.push(result)
       gl!.shaderSource(result, source)
       gl!.compileShader(result)
-      if (!gl!.getShaderParameter(result, gl!.COMPILE_STATUS)) throw new Error(gl!.getShaderInfoLog(result) ?? "Orb shader compilation failed")
+      if (!gl!.getShaderParameter(result, gl!.COMPILE_STATUS))
+        throw new Error(
+          gl!.getShaderInfoLog(result) ?? "Orb shader compilation failed",
+        )
       return result
     }
     program = gl.createProgram()
@@ -149,12 +176,16 @@ export function createFluidRenderer(canvas: HTMLCanvasElement, compact: boolean,
     gl.attachShader(program, shader(gl.VERTEX_SHADER, vertexSource))
     gl.attachShader(program, shader(gl.FRAGMENT_SHADER, fragmentSource))
     gl.linkProgram(program)
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) ?? "Cannot link Orb shaders")
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS))
+      throw new Error(
+        gl.getProgramInfoLog(program) ?? "Cannot link Orb shaders",
+      )
     gl.useProgram(program)
     const mesh = sphereMesh(compact ? 32 : 48, compact ? 48 : 72)
     const positionBuffer = gl.createBuffer()
     const indexBuffer = gl.createBuffer()
-    if (!positionBuffer || !indexBuffer) throw new Error("Cannot create Orb mesh")
+    if (!positionBuffer || !indexBuffer)
+      throw new Error("Cannot create Orb mesh")
     buffers.push(positionBuffer, indexBuffer)
     gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer)
     gl.bufferData(gl.ARRAY_BUFFER, mesh.positions, gl.STATIC_DRAW)
@@ -167,7 +198,10 @@ export function createFluidRenderer(canvas: HTMLCanvasElement, compact: boolean,
     const timeUniform = gl.getUniformLocation(program, "uTime")
     const pointerUniform = gl.getUniformLocation(program, "uPointer")
     const colorUniform = gl.getUniformLocation(program, "uCategoryColor")
-    const directionUniform = gl.getUniformLocation(program, "uCategoryDirection")
+    const directionUniform = gl.getUniformLocation(
+      program,
+      "uCategoryDirection",
+    )
     const strengthUniform = gl.getUniformLocation(program, "uCategoryStrength")
     const hoverPointUniform = gl.getUniformLocation(program, "uHoverPoint")
     const glowPointUniform = gl.getUniformLocation(program, "uGlowPoint")
@@ -183,11 +217,38 @@ export function createFluidRenderer(canvas: HTMLCanvasElement, compact: boolean,
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([148, 163, 199, 255]))
+    gl.texImage2D(
+      gl.TEXTURE_2D,
+      0,
+      gl.RGBA,
+      1,
+      1,
+      0,
+      gl.RGBA,
+      gl.UNSIGNED_BYTE,
+      new Uint8Array([148, 163, 199, 255]),
+    )
     gl.uniform1i(gl.getUniformLocation(program, "uMatcap"), 0)
     gl.enable(gl.DEPTH_TEST)
-    const f = 1 / Math.tan(orbitalFieldOfView * Math.PI / 360)
-    const projectionMatrix = new Float32Array([f,0,0,0, 0,f,0,0, 0,0,-10.1/9.9,-1, 0,0,-2/9.9,0])
+    const f = 1 / Math.tan((orbitalFieldOfView * Math.PI) / 360)
+    const projectionMatrix = new Float32Array([
+      f,
+      0,
+      0,
+      0,
+      0,
+      f,
+      0,
+      0,
+      0,
+      0,
+      -10.1 / 9.9,
+      -1,
+      0,
+      0,
+      -2 / 9.9,
+      0,
+    ])
     gl.uniformMatrix4fv(projection, false, projectionMatrix)
     const glassUniforms: Record<string, WebGLUniformLocation | null> = {}
     let glassPosition = 0
@@ -196,11 +257,32 @@ export function createFluidRenderer(canvas: HTMLCanvasElement, compact: boolean,
       glassProgram = gl.createProgram()
       if (!glassProgram) throw new Error("Cannot create glass program")
       gl.attachShader(glassProgram, shader(gl.VERTEX_SHADER, vertexSource))
-      gl.attachShader(glassProgram, shader(gl.FRAGMENT_SHADER, glassFragmentSource))
+      gl.attachShader(
+        glassProgram,
+        shader(gl.FRAGMENT_SHADER, glassFragmentSource),
+      )
       gl.linkProgram(glassProgram)
-      if (!gl.getProgramParameter(glassProgram, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(glassProgram) ?? "Cannot link glass shaders")
+      if (!gl.getProgramParameter(glassProgram, gl.LINK_STATUS))
+        throw new Error(
+          gl.getProgramInfoLog(glassProgram) ?? "Cannot link glass shaders",
+        )
       glassPosition = gl.getAttribLocation(glassProgram, "aPosition")
-      for (const name of ["uProjection", "uTime", "uCameraDistance", "uGlassMode", "uMotionScale", "uOrbitView", "uGlassIor", "uGlassReflection", "uGlassAbsorption", "uOrbitalTimes0", "uOrbitalTimes1", "uOrbitalTimes2", "uOrbitSoftness"]) glassUniforms[name] = gl.getUniformLocation(glassProgram, name)
+      for (const name of [
+        "uProjection",
+        "uTime",
+        "uCameraDistance",
+        "uGlassMode",
+        "uMotionScale",
+        "uOrbitView",
+        "uGlassIor",
+        "uGlassReflection",
+        "uGlassAbsorption",
+        "uOrbitalTimes0",
+        "uOrbitalTimes1",
+        "uOrbitalTimes2",
+        "uOrbitSoftness",
+      ])
+        glassUniforms[name] = gl.getUniformLocation(glassProgram, name)
       gl.useProgram(glassProgram)
       gl.uniformMatrix4fv(glassUniforms.uProjection, false, projectionMatrix)
       gl.uniform1f(glassUniforms.uGlassMode, 1)
@@ -212,24 +294,50 @@ export function createFluidRenderer(canvas: HTMLCanvasElement, compact: boolean,
       loadImage(image: HTMLImageElement) {
         gl.bindTexture(gl.TEXTURE_2D, texture)
         gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true)
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image)
+        gl.texImage2D(
+          gl.TEXTURE_2D,
+          0,
+          gl.RGBA,
+          gl.RGBA,
+          gl.UNSIGNED_BYTE,
+          image,
+        )
       },
-      draw(time: number, x: number, y: number, light: OrbLightValues, surface: OrbSurfaceResponse, orbitView: readonly [number, number] = [0, 0], material: "pearl" | "glass" = "pearl", markerTimes?: Float32Array, orbitSoftness = 0) {
+      draw(
+        time: number,
+        x: number,
+        y: number,
+        light: OrbLightValues,
+        surface: OrbSurfaceResponse,
+        orbitView: readonly [number, number] = [0, 0],
+        material: "pearl" | "glass" = "pearl",
+        markerTimes?: Float32Array,
+        orbitSoftness = 0,
+      ) {
         // Orbital passes use their own attributes/program, then restore this pass.
         const glass = material === "glass" && glassProgram !== null
         const activeProgram = glass ? glassProgram : program
         const activePosition = glass ? glassPosition : position
         gl.useProgram(activeProgram)
         gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer)
-        gl.enableVertexAttribArray(activePosition); gl.vertexAttribPointer(activePosition, 3, gl.FLOAT, false, 0, 0)
+        gl.enableVertexAttribArray(activePosition)
+        gl.vertexAttribPointer(activePosition, 3, gl.FLOAT, false, 0, 0)
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer)
         const pixelRatio = Math.min(devicePixelRatio || 1, compact ? 1.25 : 1.5)
-        const dimension = Math.max(1, Math.min(900, Math.round(canvas.clientWidth * pixelRatio)))
-        if (canvas.width !== dimension || canvas.height !== dimension) { canvas.width = dimension; canvas.height = dimension }
+        const dimension = Math.max(
+          1,
+          Math.min(900, Math.round(canvas.clientWidth * pixelRatio)),
+        )
+        if (canvas.width !== dimension || canvas.height !== dimension) {
+          canvas.width = dimension
+          canvas.height = dimension
+        }
         gl.viewport(0, 0, dimension, dimension)
         gl.clearColor(0, 0, 0, 0)
         gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
-        const cameraDistance = options.spatialOrbits ? orbitalCameraDistance : 3.4
+        const cameraDistance = options.spatialOrbits
+          ? orbitalCameraDistance
+          : 3.4
         if (glass) {
           gl.uniform1f(glassUniforms.uTime, time)
           gl.uniform1f(glassUniforms.uCameraDistance, cameraDistance)
@@ -237,11 +345,17 @@ export function createFluidRenderer(canvas: HTMLCanvasElement, compact: boolean,
           gl.uniform1f(glassUniforms.uOrbitSoftness, orbitSoftness)
           for (let plane = 0; plane < 3; plane++) {
             const offset = plane * 4
-            gl.uniform4f(glassUniforms[`uOrbitalTimes${plane}`], markerTimes?.[offset] ?? time, markerTimes?.[offset + 1] ?? time, markerTimes?.[offset + 2] ?? time, markerTimes?.[offset + 3] ?? time)
+            gl.uniform4f(
+              glassUniforms[`uOrbitalTimes${plane}`],
+              markerTimes?.[offset] ?? time,
+              markerTimes?.[offset + 1] ?? time,
+              markerTimes?.[offset + 2] ?? time,
+              markerTimes?.[offset + 3] ?? time,
+            )
           }
           gl.uniform1f(glassUniforms.uGlassIor, 1.5)
           gl.uniform1f(glassUniforms.uGlassReflection, 1)
-          gl.uniform1f(glassUniforms.uGlassAbsorption, .004)
+          gl.uniform1f(glassUniforms.uGlassAbsorption, 0.004)
         } else {
           gl.uniform1f(timeUniform, time)
           gl.uniform2f(pointerUniform, x, y)
@@ -259,10 +373,19 @@ export function createFluidRenderer(canvas: HTMLCanvasElement, compact: boolean,
         }
         gl.drawElements(gl.TRIANGLES, mesh.indices.length, gl.UNSIGNED_SHORT, 0)
         if (orbits) {
-          orbits.draw(time, projectionMatrix, cameraDistance, pixelRatio, orbitView, markerTimes, orbitSoftness)
+          orbits.draw(
+            time,
+            projectionMatrix,
+            cameraDistance,
+            pixelRatio,
+            orbitView,
+            markerTimes,
+            orbitSoftness,
+          )
           gl.useProgram(activeProgram)
           gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer)
-          gl.enableVertexAttribArray(activePosition); gl.vertexAttribPointer(activePosition, 3, gl.FLOAT, false, 0, 0)
+          gl.enableVertexAttribArray(activePosition)
+          gl.vertexAttribPointer(activePosition, 3, gl.FLOAT, false, 0, 0)
           gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer)
         }
       },

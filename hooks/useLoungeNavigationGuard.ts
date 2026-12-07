@@ -4,9 +4,14 @@ import { useCallback, useEffect, useLayoutEffect, useRef } from "react"
 
 export const loungeCloseEvent = "portfolio:lounge-before-close"
 export const loungeBackEvent = "portfolio:lounge-back"
-const discardMessage = "작성 중인 내용이 저장되지 않았습니다. 내용을 버리고 이동할까요?"
+const discardMessage =
+  "작성 중인 내용이 저장되지 않았습니다. 내용을 버리고 이동할까요?"
 
-export function useLoungeNavigationGuard(dirty: boolean, busy: boolean, onBlocked: (message: string) => void) {
+export function useLoungeNavigationGuard(
+  dirty: boolean,
+  busy: boolean,
+  onBlocked: (message: string) => void,
+) {
   const state = useRef({ dirty, busy, onBlocked })
   const current = useRef<{ url: string; history: unknown } | null>(null)
   const accepted = useRef(false)
@@ -16,11 +21,17 @@ export function useLoungeNavigationGuard(dirty: boolean, busy: boolean, onBlocke
   }, [dirty, busy, onBlocked])
 
   const confirmNavigation = useCallback(() => {
-    if (state.current.busy) { state.current.onBlocked("저장 중입니다. 완료 후 이동해 주세요."); return false }
+    if (state.current.busy) {
+      state.current.onBlocked("저장 중입니다. 완료 후 이동해 주세요.")
+      return false
+    }
     return !state.current.dirty || window.confirm(discardMessage)
   }, [])
   const rememberUrl = useCallback(() => {
-    current.current = { url: location.pathname + location.search, history: history.state }
+    current.current = {
+      url: location.pathname + location.search,
+      history: history.state,
+    }
   }, [])
 
   useEffect(() => {
@@ -31,8 +42,10 @@ export function useLoungeNavigationGuard(dirty: boolean, busy: boolean, onBlocke
       else accepted.current = true
     }
     const unload = (event: BeforeUnloadEvent) => {
-      if (accepted.current || !state.current.dirty && !state.current.busy) return
-      event.preventDefault(); event.returnValue = ""
+      if (accepted.current || (!state.current.dirty && !state.current.busy))
+        return
+      event.preventDefault()
+      event.returnValue = ""
     }
     const pop = (event: PopStateEvent) => {
       const previous = current.current

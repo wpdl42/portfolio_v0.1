@@ -4,13 +4,14 @@ import type { Project } from "./types"
 // Keep the same allowlist and optional-field rules used by the existing reader.
 export function toPublicProject(record: Document): Project | null {
   if (
-    !Number.isSafeInteger(record.id)
-    || typeof record.title !== "string"
-    || typeof record.description !== "string"
-    || typeof record.category !== "string"
-    || typeof record.period !== "string"
-    || typeof record.role !== "string"
-  ) return null
+    !Number.isSafeInteger(record.id) ||
+    typeof record.title !== "string" ||
+    typeof record.description !== "string" ||
+    typeof record.category !== "string" ||
+    typeof record.period !== "string" ||
+    typeof record.role !== "string"
+  )
+    return null
 
   return {
     id: record.id,
@@ -31,12 +32,18 @@ export function toPublicProject(record: Document): Project | null {
   }
 }
 
-export function mergeProjectRecords(fallback: Project[], records: Document[]): Project[] {
+export function mergeProjectRecords(
+  fallback: Project[],
+  records: Document[],
+): Project[] {
   const combined = [...fallback]
   for (const record of records) {
     const project = toPublicProject(record)
     if (!project) continue
-    const index = combined.findIndex(item => item.id === project.id || (item.slug && item.slug === project.slug))
+    const index = combined.findIndex(
+      (item) =>
+        item.id === project.id || (item.slug && item.slug === project.slug),
+    )
     if (index >= 0) combined[index] = project
     else combined.push(project)
   }

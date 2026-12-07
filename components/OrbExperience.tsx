@@ -19,10 +19,23 @@ import { FluidOrb } from "@/components/FluidOrb"
 import { OrbEntrance } from "@/components/OrbEntrance"
 import { useOrbEntrance } from "@/hooks/useOrbEntrance"
 import { useSatelliteMotion } from "@/hooks/useSatelliteMotion"
-import { loungeBackEvent, loungeCloseEvent } from "@/hooks/useLoungeNavigationGuard"
+import {
+  loungeBackEvent,
+  loungeCloseEvent,
+} from "@/hooks/useLoungeNavigationGuard"
 import { useBackgroundDismiss } from "@/hooks/useBackgroundDismiss"
-import { backgroundNavigationBlocked, blockBackgroundNavigation, hasNavigationDialog, isNavigationBackground } from "@/lib/background-navigation"
-import { rememberExploreList, rememberExploreReturn, restoreExploreList, type ExploreReturn } from "@/lib/explore-navigation"
+import {
+  backgroundNavigationBlocked,
+  blockBackgroundNavigation,
+  hasNavigationDialog,
+  isNavigationBackground,
+} from "@/lib/background-navigation"
+import {
+  rememberExploreList,
+  rememberExploreReturn,
+  restoreExploreList,
+  type ExploreReturn,
+} from "@/lib/explore-navigation"
 import type { Project } from "@/lib/projects/types"
 import {
   categories as navigationSlots,
@@ -55,8 +68,17 @@ export function OrbExperience({
   const initialActive = parseCategory(initialCategory)
   const [refreshingContent, refreshContent] = useTransition()
   const entranceMainRef = useRef<HTMLDivElement>(null)
-  const retryEntranceContent = useCallback(() => refreshContent(() => router.refresh()), [router])
-  const entrance = useOrbEntrance({ bypass: !!initialActive, contentReady: content.status !== "unavailable", refreshing: refreshingContent, onRetry: retryEntranceContent, mainRef: entranceMainRef })
+  const retryEntranceContent = useCallback(
+    () => refreshContent(() => router.refresh()),
+    [router],
+  )
+  const entrance = useOrbEntrance({
+    bypass: !!initialActive,
+    contentReady: content.status !== "unavailable",
+    refreshing: refreshingContent,
+    onRetry: retryEntranceContent,
+    mainRef: entranceMainRef,
+  })
   const [activeCategory, setActiveCategory] = useState<CategoryId | null>(
     initialActive,
   )
@@ -70,9 +92,19 @@ export function OrbExperience({
   const [isClosing, setIsClosing] = useState(false)
   const [closingView, setClosingView] = useState<SheetState>("partial")
   const [searchQuery, setSearchQuery] = useState("")
-  const [searchMatches, setSearchMatches] = useState<{ query: string; items: SearchItem[] }>({ query: "", items: [] })
-  const handleSearchResults = useCallback((query: string, items: SearchItem[]) => setSearchMatches({ query: normalizeSearch(query), items }), [])
-  const currentSearchMatches = searchMatches.query === normalizeSearch(searchQuery) ? searchMatches.items : undefined
+  const [searchMatches, setSearchMatches] = useState<{
+    query: string
+    items: SearchItem[]
+  }>({ query: "", items: [] })
+  const handleSearchResults = useCallback(
+    (query: string, items: SearchItem[]) =>
+      setSearchMatches({ query: normalizeSearch(query), items }),
+    [],
+  )
+  const currentSearchMatches =
+    searchMatches.query === normalizeSearch(searchQuery)
+      ? searchMatches.items
+      : undefined
   const [hoveredCategory, setHoveredCategory] = useState<CategoryId | null>(
     null,
   )
@@ -94,7 +126,14 @@ export function OrbExperience({
         content,
         currentSearchMatches,
       ),
-    [interactionCategory, activeCategory, searchQuery, projects, content, currentSearchMatches],
+    [
+      interactionCategory,
+      activeCategory,
+      searchQuery,
+      projects,
+      content,
+      currentSearchMatches,
+    ],
   )
   const [targetProjectId, setTargetProjectId] = useState<number | null>(null)
   const [filter, setFilter] = useState(
@@ -149,9 +188,17 @@ export function OrbExperience({
       const list = sheetScrollRef.current
       if (!list) return
       list.scrollTop = saved.scrollTop
-      const target = Array.from(list.querySelectorAll<HTMLAnchorElement>('a[href]')).find(anchor => anchor.pathname === saved.focusHref && anchor.getAttribute("aria-hidden") !== "true" && anchor.getClientRects().length)
+      const target = Array.from(
+        list.querySelectorAll<HTMLAnchorElement>("a[href]"),
+      ).find(
+        (anchor) =>
+          anchor.pathname === saved.focusHref &&
+          anchor.getAttribute("aria-hidden") !== "true" &&
+          anchor.getClientRects().length,
+      )
       target?.focus({ preventScroll: true })
-      if (++attempts < 6) restoreFrameRef.current = requestAnimationFrame(restore)
+      if (++attempts < 6)
+        restoreFrameRef.current = requestAnimationFrame(restore)
     }
     restoreFrameRef.current = requestAnimationFrame(restore)
   }, [])
@@ -166,9 +213,14 @@ export function OrbExperience({
     }
     const timer = window.setTimeout(() => {
       try {
-        const saved = restoreExploreList(initialActive, location.pathname + location.search)
+        const saved = restoreExploreList(
+          initialActive,
+          location.pathname + location.search,
+        )
         if (saved) {
-          setFilter(projectFilters.includes(saved.filter ?? "") ? saved.filter! : "All")
+          setFilter(
+            projectFilters.includes(saved.filter ?? "") ? saved.filter! : "All",
+          )
           setSort(saved.sort ?? "Latest")
           setTargetProjectId(saved.projectId ?? null)
           restoreListPosition(saved)
@@ -181,7 +233,10 @@ export function OrbExperience({
         /* Navigation works without browser storage. */
       }
     }, 0)
-    return () => { clearTimeout(timer); cancelAnimationFrame(restoreFrameRef.current) }
+    return () => {
+      clearTimeout(timer)
+      cancelAnimationFrame(restoreFrameRef.current)
+    }
   }, [initialActive, initialCategory, restoreListPosition])
 
   const finishClose = useCallback(() => {
@@ -232,11 +287,33 @@ export function OrbExperience({
     (updateHistory = true) => {
       if (!activeCategory || closingCategoryRef.current) return
       if (hasNavigationDialog()) return
-      if (updateHistory && activeCategory === "contact" && !window.dispatchEvent(new Event(loungeBackEvent, { cancelable: true }))) return
-      if (activeCategory === "contact" && !window.dispatchEvent(new Event(loungeCloseEvent, { cancelable: true }))) return
-      if (updateHistory && activeCategory !== "about" && activeCategory !== "contact") {
-        const card = sheetRef.current?.querySelector<HTMLAnchorElement>('.featured-track .project-card[aria-hidden="false"]')
-        rememberExploreList({ category: activeCategory, url: location.pathname+location.search, filter, sort, scrollTop: sheetScrollRef.current?.scrollTop ?? 0, projectId: Number(card?.pathname.split("/").pop()) || null })
+      if (
+        updateHistory &&
+        activeCategory === "contact" &&
+        !window.dispatchEvent(new Event(loungeBackEvent, { cancelable: true }))
+      )
+        return
+      if (
+        activeCategory === "contact" &&
+        !window.dispatchEvent(new Event(loungeCloseEvent, { cancelable: true }))
+      )
+        return
+      if (
+        updateHistory &&
+        activeCategory !== "about" &&
+        activeCategory !== "contact"
+      ) {
+        const card = sheetRef.current?.querySelector<HTMLAnchorElement>(
+          '.featured-track .project-card[aria-hidden="false"]',
+        )
+        rememberExploreList({
+          category: activeCategory,
+          url: location.pathname + location.search,
+          filter,
+          sort,
+          scrollTop: sheetScrollRef.current?.scrollTop ?? 0,
+          projectId: Number(card?.pathname.split("/").pop()) || null,
+        })
       }
       blockBackgroundNavigation()
       closingCategoryRef.current = activeCategory
@@ -257,7 +334,9 @@ export function OrbExperience({
     const onEscape = (event: KeyboardEvent) => {
       if (
         event.key === "Escape" &&
-        !event.defaultPrevented && !event.isComposing && !hasNavigationDialog() &&
+        !event.defaultPrevented &&
+        !event.isComposing &&
+        !hasNavigationDialog() &&
         activeCategory &&
         sheetState !== "closed"
       ) {
@@ -284,12 +363,22 @@ export function OrbExperience({
       setIsClosing(false)
       setActiveCategory(next)
       setFilter(
-        category === "experiments" ? "Experiments" : projectFilters.includes(params.get("filter") ?? "") ? params.get("filter")! : "All",
+        category === "experiments"
+          ? "Experiments"
+          : projectFilters.includes(params.get("filter") ?? "")
+            ? params.get("filter")!
+            : "All",
       )
       setSort(params.get("sort") === "Oldest" ? "Oldest" : "Latest")
       setSheetState(params.get("view") === "expanded" ? "expanded" : "partial")
-      const saved = restoreExploreList(next, location.pathname+location.search)
-      if (saved) { setTargetProjectId(saved.projectId ?? null); restoreListPosition(saved) }
+      const saved = restoreExploreList(
+        next,
+        location.pathname + location.search,
+      )
+      if (saved) {
+        setTargetProjectId(saved.projectId ?? null)
+        restoreListPosition(saved)
+      }
     }
     window.addEventListener("popstate", onPopState)
     return () => window.removeEventListener("popstate", onPopState)
@@ -303,15 +392,24 @@ export function OrbExperience({
   )
 
   const setUrl = useCallback(
-    (category: CategoryId | null, view: SheetState, replace = false, nextFilter = filter, nextSort = sort) => {
+    (
+      category: CategoryId | null,
+      view: SheetState,
+      replace = false,
+      nextFilter = filter,
+      nextSort = sort,
+    ) => {
       const params = new URLSearchParams()
       if (category) {
         params.set("category", category)
         params.set("view", view)
-        if (category === "projects" && nextFilter !== "All") params.set("filter", nextFilter)
-        if (category === "projects" && nextSort !== "Latest") params.set("sort", nextSort)
+        if (category === "projects" && nextFilter !== "All")
+          params.set("filter", nextFilter)
+        if (category === "projects" && nextSort !== "Latest")
+          params.set("sort", nextSort)
         const previous = new URLSearchParams(location.search)
-        if (previous.get("category") === category && previous.has("page")) params.set("page", previous.get("page")!)
+        if (previous.get("category") === category && previous.has("page"))
+          params.set("page", previous.get("page")!)
       }
       const url = category ? `/?${params}` : "/"
       if (window.location.pathname + window.location.search === url) return
@@ -422,7 +520,13 @@ export function OrbExperience({
   useEffect(() => {
     const sheet = sheetRef.current
     const experience = experienceRef.current
-    if (!sheet || !experience || !activeCategory || editorial || sheetState === "closed")
+    if (
+      !sheet ||
+      !experience ||
+      !activeCategory ||
+      editorial ||
+      sheetState === "closed"
+    )
       return
 
     const onWheel = (event: WheelEvent) => {
@@ -430,7 +534,8 @@ export function OrbExperience({
         event.ctrlKey ||
         Math.abs(event.deltaX) > Math.abs(event.deltaY) ||
         !event.deltaY ||
-        dragRef.current || hasNavigationDialog()
+        dragRef.current ||
+        hasNavigationDialog()
       )
         return
       const target = event.target
@@ -439,7 +544,8 @@ export function OrbExperience({
       // The panel moves away from a stationary pointer when it collapses.
       // Keep receiving the next gesture on the exposed background/Orb too.
       if (!insideSheet && !isNavigationBackground(target, experience)) return
-      if (target.closest('input,textarea,select,[contenteditable="true"]')) return
+      if (target.closest('input,textarea,select,[contenteditable="true"]'))
+        return
       const now = performance.now()
       const gesture = wheelGestureRef.current
       const direction = Math.sign(event.deltaY)
@@ -451,7 +557,11 @@ export function OrbExperience({
       gesture.direction = direction
 
       // Let inner content scroll normally before moving the sheet itself.
-      if (insideSheet && direction < 0 && (sheetScrollRef.current?.scrollTop ?? 0) > 1) {
+      if (
+        insideSheet &&
+        direction < 0 &&
+        (sheetScrollRef.current?.scrollTop ?? 0) > 1
+      ) {
         gesture.distance = 0
         return
       }
@@ -484,16 +594,38 @@ export function OrbExperience({
   const retreatToEntrance = entrance.retreat
   useEffect(() => {
     const experience = experienceRef.current
-    if (!experience || entrance.active || activeCategory || sheetState !== "closed" || isClosing || searchResultsOpen) return
-    let distance = 0, lastTime = 0
+    if (
+      !experience ||
+      entrance.active ||
+      activeCategory ||
+      sheetState !== "closed" ||
+      isClosing ||
+      searchResultsOpen
+    )
+      return
+    let distance = 0,
+      lastTime = 0
     const onWheel = (event: WheelEvent) => {
-      if (event.ctrlKey || event.deltaY <= 0 || Math.abs(event.deltaX) > Math.abs(event.deltaY) ||
-        hasNavigationDialog() || backgroundNavigationBlocked() || !isNavigationBackground(event.target, experience)) return
+      if (
+        event.ctrlKey ||
+        event.deltaY <= 0 ||
+        Math.abs(event.deltaX) > Math.abs(event.deltaY) ||
+        hasNavigationDialog() ||
+        backgroundNavigationBlocked() ||
+        !isNavigationBackground(event.target, experience)
+      )
+        return
       event.preventDefault()
       const now = performance.now()
       if (now - lastTime > 200) distance = 0
       lastTime = now
-      distance += event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? experience.clientHeight : 1)
+      distance +=
+        event.deltaY *
+        (event.deltaMode === 1
+          ? 16
+          : event.deltaMode === 2
+            ? experience.clientHeight
+            : 1)
       if (distance < 24) return
       setHoveredCategory(null)
       setFocusedCategory(null)
@@ -503,10 +635,20 @@ export function OrbExperience({
     }
     experience.addEventListener("wheel", onWheel, { passive: false })
     return () => experience.removeEventListener("wheel", onWheel)
-  }, [entrance.active, activeCategory, sheetState, isClosing, searchResultsOpen, retreatToEntrance])
+  }, [
+    entrance.active,
+    activeCategory,
+    sheetState,
+    isClosing,
+    searchResultsOpen,
+    retreatToEntrance,
+  ])
 
   const selected = categories.find((category) => category.id === activeCategory)
-  const background = useBackgroundDismiss(() => closeSheet(), !!activeCategory && sheetState !== "closed" && !isClosing && !editorial)
+  const background = useBackgroundDismiss(
+    () => closeSheet(),
+    !!activeCategory && sheetState !== "closed" && !isClosing && !editorial,
+  )
   const displayedView = isClosing ? closingView : sheetState
   const filteredProjects = useMemo(
     () => projects.filter((project) => matchesProjectFilter(project, filter)),
@@ -525,173 +667,219 @@ export function OrbExperience({
       data-category={activeCategory ?? undefined}
       data-closing={isClosing || undefined}
       data-entrance={entrance.active ? entrance.phase : undefined}
-      data-entrance-quiet={entrance.active && entrance.quiet || undefined}
+      data-entrance-quiet={(entrance.active && entrance.quiet) || undefined}
       {...background}
     >
-      <div className="orb-main-content" ref={entranceMainRef} tabIndex={-1} role="region" aria-label="포트폴리오 메인 공간" inert={entrance.active} aria-hidden={entrance.active || undefined}>
-      <div className="orb-navigation-background" data-navigation-background aria-hidden="true" />
-      <Link
-        className="orb-wordmark"
-        href="/"
-        tabIndex={sheetState === "expanded" || editorial ? -1 : 0}
-        aria-hidden={sheetState === "expanded" || editorial}
-        inert={editorial}
-        onClick={(event) => {
-          if (sheetState !== "closed") {
-            event.preventDefault()
-            closeSheet()
-          }
-        }}
-        aria-label="홈으로 돌아가기"
-      >
-        /J
-      </Link>
       <div
-        className="orb-scene"
-        ref={sceneRef}
-        data-navigation-background
-        inert={sheetState === "expanded" || editorial}
-        aria-hidden={sheetState === "expanded" || editorial}
+        className="orb-main-content"
+        ref={entranceMainRef}
+        tabIndex={-1}
+        role="region"
+        aria-label="포트폴리오 메인 공간"
+        inert={entrance.active}
+        aria-hidden={entrance.active || undefined}
       >
-        <div className="orb-ambient" aria-hidden="true" />
-        <div className="orb-orbit orb-orbit-one" aria-hidden="true">
-          <i />
-          <i />
-          <i />
-          <i />
-        </div>
-        <div className="orb-orbit orb-orbit-two" aria-hidden="true">
-          <i />
-          <i />
-          <i />
-          <i />
-        </div>
-        <div className="orb-orbit orb-orbit-three" aria-hidden="true">
-          <i />
-          <i />
-          <i />
-          <i />
-        </div>
-        <div className="orb-sphere" aria-hidden="true">
-          <div className="orb-flight-orb">
-          <FluidOrb
-            key={entrance.attempt}
-            active={!entrance.active && (editorial || sheetState !== "expanded") || entrance.phase === "approach" || entrance.phase === "arrive" || entrance.phase === "depart"}
-            interactive={!editorial && !entrance.active}
-            lighting={lighting}
-            onResource={entrance.reportOrb}
-          />
+        <div
+          className="orb-navigation-background"
+          data-navigation-background
+          aria-hidden="true"
+        />
+        <Link
+          className="orb-wordmark"
+          href="/"
+          tabIndex={sheetState === "expanded" || editorial ? -1 : 0}
+          aria-hidden={sheetState === "expanded" || editorial}
+          inert={editorial}
+          onClick={(event) => {
+            if (sheetState !== "closed") {
+              event.preventDefault()
+              closeSheet()
+            }
+          }}
+          aria-label="홈으로 돌아가기"
+        >
+          /J
+        </Link>
+        <div
+          className="orb-scene"
+          ref={sceneRef}
+          data-navigation-background
+          inert={sheetState === "expanded" || editorial}
+          aria-hidden={sheetState === "expanded" || editorial}
+        >
+          <div className="orb-ambient" aria-hidden="true" />
+          <div className="orb-orbit orb-orbit-one" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+            <i />
           </div>
-        </div>
-        <div className="orb-beta-anchor" inert={sheetState !== "closed" || isClosing || entrance.active} aria-hidden={sheetState !== "closed" || isClosing || entrance.active || undefined}>
-          <Link className="orb-beta-link" href="/beta" prefetch={false} aria-label="베타 페이지 · 3D 궤도 실험실 열기" title="베타 페이지">
-            <span className="orb-beta-art" aria-hidden="true" />
-            <span className="orb-beta-label">BETA</span>
-          </Link>
-        </div>
-        {categories.map((category, slot) => (
-          <button
-            key={category.id}
-            id={`category-${category.id}`}
-            type="button"
-            className={`orb-node orb-node-${navigationSlots[slot].id}`}
-            aria-pressed={activeCategory === category.id}
-            data-glowing={
-              sheetState === "closed" &&
-              !!currentSearchMatches?.some(item => item.kind !== "admin" && item.category === category.id)
-                ? "true"
-                : undefined
-            }
-            data-active={activeCategory === category.id ? "true" : undefined}
-            data-interacting={
-              hoveredCategory === category.id || focusedCategory === category.id
-                ? "true"
-                : undefined
-            }
-            style={{ "--node-color": category.color } as CSSProperties}
-            onPointerEnter={(event) => {
-              if (event.pointerType !== "touch") setHoveredCategory(category.id)
-            }}
-            onPointerLeave={() =>
-              setHoveredCategory((current) =>
-                current === category.id ? null : current,
-              )
-            }
-            onPointerCancel={() =>
-              setHoveredCategory((current) =>
-                current === category.id ? null : current,
-              )
-            }
-            onFocus={(event) => {
-              if (event.currentTarget.matches(":focus-visible"))
-                setFocusedCategory(category.id)
-            }}
-            onBlur={() =>
-              setFocusedCategory((current) =>
-                current === category.id ? null : current,
-              )
-            }
-            onPointerDown={() => setFocusedCategory(null)}
-            onClick={(event) =>
-              openCategory(category.id, null, event.detail === 0)
+          <div className="orb-orbit orb-orbit-two" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+            <i />
+          </div>
+          <div className="orb-orbit orb-orbit-three" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+            <i />
+          </div>
+          <div className="orb-sphere" aria-hidden="true">
+            <div className="orb-flight-orb">
+              <FluidOrb
+                key={entrance.attempt}
+                active={
+                  (!entrance.active &&
+                    (editorial || sheetState !== "expanded")) ||
+                  entrance.phase === "approach" ||
+                  entrance.phase === "arrive" ||
+                  entrance.phase === "depart"
+                }
+                interactive={!editorial && !entrance.active}
+                lighting={lighting}
+                onResource={entrance.reportOrb}
+              />
+            </div>
+          </div>
+          <div
+            className="orb-beta-anchor"
+            inert={sheetState !== "closed" || isClosing || entrance.active}
+            aria-hidden={
+              sheetState !== "closed" ||
+              isClosing ||
+              entrance.active ||
+              undefined
             }
           >
-            <span className="orb-node-dot" />
-            <span className="orb-node-label">{category.label}</span>
-          </button>
-        ))}
-        <OrbSearch
-          content={content}
-          onResultsChange={handleSearchResults}
-          onOpenChange={setSearchResultsOpen}
-          query={searchQuery}
-          onQueryChange={setSearchQuery}
-          onSelect={(result) => {
-            if (result.noteId) {
-              try {
-                rememberExploreReturn({
+            <Link
+              className="orb-beta-link"
+              href="/beta"
+              prefetch={false}
+              aria-label="베타 페이지 · 3D 궤도 실험실 열기"
+              title="베타 페이지"
+            >
+              <span className="orb-beta-art" aria-hidden="true" />
+              <span className="orb-beta-label">BETA</span>
+            </Link>
+          </div>
+          {categories.map((category, slot) => (
+            <button
+              key={category.id}
+              id={`category-${category.id}`}
+              type="button"
+              className={`orb-node orb-node-${navigationSlots[slot].id}`}
+              aria-pressed={activeCategory === category.id}
+              data-glowing={
+                sheetState === "closed" &&
+                !!currentSearchMatches?.some(
+                  (item) =>
+                    item.kind !== "admin" && item.category === category.id,
+                )
+                  ? "true"
+                  : undefined
+              }
+              data-active={activeCategory === category.id ? "true" : undefined}
+              data-interacting={
+                hoveredCategory === category.id ||
+                focusedCategory === category.id
+                  ? "true"
+                  : undefined
+              }
+              style={{ "--node-color": category.color } as CSSProperties}
+              onPointerEnter={(event) => {
+                if (event.pointerType !== "touch")
+                  setHoveredCategory(category.id)
+              }}
+              onPointerLeave={() =>
+                setHoveredCategory((current) =>
+                  current === category.id ? null : current,
+                )
+              }
+              onPointerCancel={() =>
+                setHoveredCategory((current) =>
+                  current === category.id ? null : current,
+                )
+              }
+              onFocus={(event) => {
+                if (event.currentTarget.matches(":focus-visible"))
+                  setFocusedCategory(category.id)
+              }}
+              onBlur={() =>
+                setFocusedCategory((current) =>
+                  current === category.id ? null : current,
+                )
+              }
+              onPointerDown={() => setFocusedCategory(null)}
+              onClick={(event) =>
+                openCategory(category.id, null, event.detail === 0)
+              }
+            >
+              <span className="orb-node-dot" />
+              <span className="orb-node-label">{category.label}</span>
+            </button>
+          ))}
+          <OrbSearch
+            content={content}
+            onResultsChange={handleSearchResults}
+            onOpenChange={setSearchResultsOpen}
+            query={searchQuery}
+            onQueryChange={setSearchQuery}
+            onSelect={(result) => {
+              if (result.noteId) {
+                try {
+                  rememberExploreReturn({
                     category: "notes",
                     url: "/?category=notes&view=expanded",
                     scrollTop: 0,
                     focusHref: `/notes/${result.noteId}`,
                     detailPath: `/notes/${result.noteId}`,
-                })
-              } catch {}
-              router.push(`/notes/${result.noteId}`)
-            } else
-              openCategory(
-                result.category,
-                result.projectId ?? null,
-                true,
-                result.kind === "experiment" ? "Experiments" : "All",
-              )
-          }}
-        />
-      </div>
+                  })
+                } catch {}
+                router.push(`/notes/${result.noteId}`)
+              } else
+                openCategory(
+                  result.category,
+                  result.projectId ?? null,
+                  true,
+                  result.kind === "experiment" ? "Experiments" : "All",
+                )
+            }}
+          />
+        </div>
 
-      <section
-        className="orb-sheet"
-        ref={sheetRef}
-        data-view={displayedView}
-        aria-labelledby={activeCategory ? "orb-sheet-title" : undefined}
-        aria-label={activeCategory ? undefined : "콘텐츠 패널"}
-        aria-hidden={sheetState === "closed" || editorial}
-        inert={sheetState === "closed" || editorial}
-        data-navigation-content
-        onClickCapture={(event) => {
-          // Save before Next Link dispatches its navigation. Writing history in
-          // the bubble phase would supersede the pending route with the old URL.
-          if (!activeCategory || event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-          const anchor = (event.target as Element).closest<HTMLAnchorElement>(
-            'a[href^="/projects/"],a[href^="/notes/"]',
-          )
-          if (!anchor) return
-          const firstVisible =
-            sheetRef.current?.querySelector<HTMLAnchorElement>(
-              '.featured-track .project-card[aria-hidden="false"]',
+        <section
+          className="orb-sheet"
+          ref={sheetRef}
+          data-view={displayedView}
+          aria-labelledby={activeCategory ? "orb-sheet-title" : undefined}
+          aria-label={activeCategory ? undefined : "콘텐츠 패널"}
+          aria-hidden={sheetState === "closed" || editorial}
+          inert={sheetState === "closed" || editorial}
+          data-navigation-content
+          onClickCapture={(event) => {
+            // Save before Next Link dispatches its navigation. Writing history in
+            // the bubble phase would supersede the pending route with the old URL.
+            if (
+              !activeCategory ||
+              event.defaultPrevented ||
+              event.metaKey ||
+              event.ctrlKey ||
+              event.shiftKey ||
+              event.altKey
             )
-          try {
-            rememberExploreReturn({
+              return
+            const anchor = (event.target as Element).closest<HTMLAnchorElement>(
+              'a[href^="/projects/"],a[href^="/notes/"]',
+            )
+            if (!anchor) return
+            const firstVisible =
+              sheetRef.current?.querySelector<HTMLAnchorElement>(
+                '.featured-track .project-card[aria-hidden="false"]',
+              )
+            try {
+              rememberExploreReturn({
                 category: activeCategory,
                 url: location.pathname + location.search,
                 filter,
@@ -701,172 +889,185 @@ export function OrbExperience({
                   Number(firstVisible?.pathname.split("/").pop()) || null,
                 focusHref: anchor.pathname,
                 detailPath: anchor.pathname,
-            })
-          } catch {}
-        }}
-        onTransitionEnd={(event) => {
-          if (
-            event.target === event.currentTarget &&
-            event.propertyName === "transform"
-          )
-            finishClose()
-        }}
-      >
-        <button
-          type="button"
-          className="orb-sheet-handle"
-          aria-label={sheetState === "expanded" ? "패널 축소" : "패널 확장"}
-          aria-expanded={sheetState === "expanded"}
-          onPointerDown={startDrag}
-          onPointerMove={moveDrag}
-          onPointerUp={endDrag}
-          onPointerCancel={resetDrag}
-          onClick={() => {
-            if (suppressHandleClickRef.current) {
-              suppressHandleClickRef.current = false
-              return
-            }
-            changeSheet(sheetState === "expanded" ? "partial" : "expanded")
+              })
+            } catch {}
+          }}
+          onTransitionEnd={(event) => {
+            if (
+              event.target === event.currentTarget &&
+              event.propertyName === "transform"
+            )
+              finishClose()
           }}
         >
-          <span />
-        </button>
-        <div className="orb-sheet-scroll" ref={sheetScrollRef}>
-          <div className="orb-sheet-inner">
-            <header className="orb-sheet-heading">
-              <div>
-                <div className="orb-title-row">
-                  <h1 id="orb-sheet-title" ref={headingRef} tabIndex={-1}>
-                    {selected?.label}
-                  </h1>
-                  {(activeCategory === "projects" ||
-                    activeCategory === "notes") && (
-                    <span>
-                      {activeCategory === "projects"
-                        ? `${projects.filter((project) => project.kind !== "experiment").length} Projects`
-                        : activeCategory === "notes"
-                          ? "Notes archive"
-                          : ""}
-                    </span>
-                  )}
-                  {isAdmin && activeCategory && !editorial && (
-                    <Link
-                      className="cms-edit-link"
-                      href={`/admin/${activeCategory}`}
-                    >
-                      편집
-                    </Link>
-                  )}
-                </div>
-                <p>{selected?.intro}</p>
-              </div>
-              <p>{selected?.summary}</p>
-            </header>
-            {activeCategory === "projects" && (
-              <div
-                className="orb-sheet-filters"
-                aria-label="프로젝트 필터와 정렬"
-              >
+          <button
+            type="button"
+            className="orb-sheet-handle"
+            aria-label={sheetState === "expanded" ? "패널 축소" : "패널 확장"}
+            aria-expanded={sheetState === "expanded"}
+            onPointerDown={startDrag}
+            onPointerMove={moveDrag}
+            onPointerUp={endDrag}
+            onPointerCancel={resetDrag}
+            onClick={() => {
+              if (suppressHandleClickRef.current) {
+                suppressHandleClickRef.current = false
+                return
+              }
+              changeSheet(sheetState === "expanded" ? "partial" : "expanded")
+            }}
+          >
+            <span />
+          </button>
+          <div className="orb-sheet-scroll" ref={sheetScrollRef}>
+            <div className="orb-sheet-inner">
+              <header className="orb-sheet-heading">
                 <div>
-                  {projectFilters.map((value) => (
-                    <button
-                      type="button"
-                      key={value}
-                      data-selected={filter === value}
-                      onClick={() => {
-                        setFilter(value)
+                  <div className="orb-title-row">
+                    <h1 id="orb-sheet-title" ref={headingRef} tabIndex={-1}>
+                      {selected?.label}
+                    </h1>
+                    {(activeCategory === "projects" ||
+                      activeCategory === "notes") && (
+                      <span>
+                        {activeCategory === "projects"
+                          ? `${projects.filter((project) => project.kind !== "experiment").length} Projects`
+                          : activeCategory === "notes"
+                            ? "Notes archive"
+                            : ""}
+                      </span>
+                    )}
+                    {isAdmin && activeCategory && !editorial && (
+                      <Link
+                        className="cms-edit-link"
+                        href={`/admin/${activeCategory}`}
+                      >
+                        편집
+                      </Link>
+                    )}
+                  </div>
+                  <p>{selected?.intro}</p>
+                </div>
+                <p>{selected?.summary}</p>
+              </header>
+              {activeCategory === "projects" && (
+                <div
+                  className="orb-sheet-filters"
+                  aria-label="프로젝트 필터와 정렬"
+                >
+                  <div>
+                    {projectFilters.map((value) => (
+                      <button
+                        type="button"
+                        key={value}
+                        data-selected={filter === value}
+                        onClick={() => {
+                          setFilter(value)
+                          const params = new URLSearchParams(location.search)
+                          if (value !== "All") params.set("filter", value)
+                          else params.delete("filter")
+                          params.delete("page")
+                          window.history.replaceState(null, "", `/?${params}`)
+                        }}
+                      >
+                        {value === "All" ? `All (${projects.length})` : value}
+                      </button>
+                    ))}
+                  </div>
+                  <label>
+                    정렬{" "}
+                    <select
+                      value={sort}
+                      onChange={(event) => {
+                        setSort(event.target.value)
                         const params = new URLSearchParams(location.search)
-                        if (value !== "All") params.set("filter", value)
-                        else params.delete("filter")
+                        if (event.target.value !== "Latest")
+                          params.set("sort", event.target.value)
+                        else params.delete("sort")
                         params.delete("page")
                         window.history.replaceState(null, "", `/?${params}`)
                       }}
                     >
-                      {value === "All" ? `All (${projects.length})` : value}
-                    </button>
-                  ))}
+                      <option value="Latest">오래된 순</option>
+                      <option value="Oldest">최신순</option>
+                    </select>
+                  </label>
                 </div>
-                <label>
-                  정렬{" "}
-                  <select
-                    value={sort}
-                    onChange={(event) => {
-                      setSort(event.target.value)
-                      const params = new URLSearchParams(location.search)
-                      if (event.target.value !== "Latest") params.set("sort", event.target.value)
-                      else params.delete("sort")
-                      params.delete("page")
-                      window.history.replaceState(null, "", `/?${params}`)
-                    }}
-                  >
-                    <option value="Latest">오래된 순</option>
-                    <option value="Oldest">최신순</option>
-                  </select>
-                </label>
-              </div>
-            )}
-            {activeCategory && (
-              <CategoryContent
-                category={activeCategory}
-                expanded={displayedView === "expanded"}
-                projects={visibleProjects}
-                targetProjectId={targetProjectId}
-                experiments={filter === "Experiments"}
-                content={content}
-              />
-            )}
+              )}
+              {activeCategory && (
+                <CategoryContent
+                  category={activeCategory}
+                  expanded={displayedView === "expanded"}
+                  projects={visibleProjects}
+                  targetProjectId={targetProjectId}
+                  experiments={filter === "Experiments"}
+                  content={content}
+                />
+              )}
+            </div>
           </div>
-        </div>
-        <div className="orb-sheet-actions" role="group" aria-label="패널 조작">
-          <button
-            className="orb-sheet-toggle"
-            type="button"
-            onClick={() =>
-              changeSheet(sheetState === "expanded" ? "partial" : "expanded")
-            }
-            aria-label={sheetState === "expanded" ? "패널 축소" : "패널 확장"}
-            title={sheetState === "expanded" ? "패널 축소" : "패널 확장"}
+          <div
+            className="orb-sheet-actions"
+            role="group"
+            aria-label="패널 조작"
           >
-            {sheetState === "expanded" ? "↙" : "↗"}
-          </button>
-          <button
-            className="orb-sheet-close"
-            type="button"
-            onClick={() => closeSheet()}
-            aria-label="패널 닫기"
-            title="패널 닫기"
-          >
-            ×
-          </button>
-        </div>
-      </section>
-      {isAdmin && sheetState === "closed" && (
-        <nav className="cms-home-tools" aria-label="관리자 도구">
-          <Link href="/admin/categories">위성 설정</Link>
-          <Link href="/admin/projects">콘텐츠 관리</Link>
-        </nav>
-      )}
-      {content.status !== "ready" && (
-        <p className="cms-load-notice" role="status">
-          {content.status === "unavailable"
-            ? "콘텐츠를 불러오지 못했습니다."
-            : "콘텐츠 초기 이전이 필요합니다."}{" "}
-          <button type="button" onClick={() => router.refresh()}>
-            다시 불러오기
-          </button>
-        </p>
-      )}
-      {editorial && (
-        <OrbEditorialPanel
-          category={activeCategory as "about" | "contact"}
-          content={content}
-          isAdmin={isAdmin}
-          open={sheetState !== "closed"}
-          onClose={() => closeSheet()}
+            <button
+              className="orb-sheet-toggle"
+              type="button"
+              onClick={() =>
+                changeSheet(sheetState === "expanded" ? "partial" : "expanded")
+              }
+              aria-label={sheetState === "expanded" ? "패널 축소" : "패널 확장"}
+              title={sheetState === "expanded" ? "패널 축소" : "패널 확장"}
+            >
+              {sheetState === "expanded" ? "↙" : "↗"}
+            </button>
+            <button
+              className="orb-sheet-close"
+              type="button"
+              onClick={() => closeSheet()}
+              aria-label="패널 닫기"
+              title="패널 닫기"
+            >
+              ×
+            </button>
+          </div>
+        </section>
+        {isAdmin && sheetState === "closed" && (
+          <nav className="cms-home-tools" aria-label="관리자 도구">
+            <Link href="/admin/categories">위성 설정</Link>
+            <Link href="/admin/projects">콘텐츠 관리</Link>
+          </nav>
+        )}
+        {content.status !== "ready" && (
+          <p className="cms-load-notice" role="status">
+            {content.status === "unavailable"
+              ? "콘텐츠를 불러오지 못했습니다."
+              : "콘텐츠 초기 이전이 필요합니다."}{" "}
+            <button type="button" onClick={() => router.refresh()}>
+              다시 불러오기
+            </button>
+          </p>
+        )}
+        {editorial && (
+          <OrbEditorialPanel
+            category={activeCategory as "about" | "contact"}
+            content={content}
+            isAdmin={isAdmin}
+            open={sheetState !== "closed"}
+            onClose={() => closeSheet()}
+          />
+        )}
+      </div>
+      {entrance.active && (
+        <OrbEntrance
+          phase={entrance.phase}
+          prepared={entrance.prepared}
+          error={entrance.error}
+          onStart={entrance.start}
+          onRetry={entrance.retry}
         />
       )}
-      </div>
-      {entrance.active && <OrbEntrance phase={entrance.phase} prepared={entrance.prepared} error={entrance.error} onStart={entrance.start} onRetry={entrance.retry} />}
     </div>
   )
 }

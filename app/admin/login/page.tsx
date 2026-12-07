@@ -15,7 +15,8 @@ export default async function LoginPage({
     returnTo &&
     (/^\/admin\/(?:projects|skills|journey|notes|about|contact|categories|trash|lounge)$/.test(
       returnTo,
-    ) || returnTo === "/admin/about?section=contact")
+    ) ||
+      returnTo === "/admin/about?section=contact")
       ? returnTo
       : "/admin/projects"
   if (await readAdminSession()) redirect(target)

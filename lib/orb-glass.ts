@@ -1,11 +1,19 @@
-import { orbitalAppearanceSource, orbitalBackdrop, orbitalPlanes, orbitalSatellites } from "@/lib/orb-orbits"
+import {
+  orbitalAppearanceSource,
+  orbitalBackdrop,
+  orbitalPlanes,
+  orbitalSatellites,
+} from "@/lib/orb-orbits"
 
 const scalar = (value: number) => value.toFixed(8)
-const vector = (values: number[]) => `vec${values.length}(${values.map(scalar).join(",")})`
+const vector = (values: number[]) =>
+  `vec${values.length}(${values.map(scalar).join(",")})`
 
 // Trace the same scene that the ordinary orbital pass draws, not a screenshot
 // or the old matcap. Rear geometry is reached by the ray leaving solid glass.
-const tracePlanes = orbitalPlanes.map((plane, planeIndex) => `
+const tracePlanes = orbitalPlanes
+  .map(
+    (plane, planeIndex) => `
   {
     vec2 radii=${vector(plane.radii)};
     vec3 tilt=${vector(plane.tilt)}, tint=${vector(plane.color)};
@@ -23,7 +31,9 @@ const tracePlanes = orbitalPlanes.map((plane, planeIndex) => `
         }
       }
     }
-    ${orbitalSatellites.map((marker, markerIndex) => `{
+    ${orbitalSatellites
+      .map(
+        (marker, markerIndex) => `{
       float angle=${scalar(marker.phase + plane.phase)}+uOrbitalTimes${planeIndex}.${"xyzw"[markerIndex]}*${scalar(plane.speed)};
       vec3 center=orbitPoint(vec2(cos(angle),sin(angle)),radii,tilt);
       float t=sphereHit(origin-center,direction,${scalar(marker.radius)});
@@ -31,8 +41,12 @@ const tracePlanes = orbitalPlanes.map((plane, planeIndex) => `
         vec3 normal=normalize(origin+direction*t-center);
         color=orbitalPearl(tint,normal);nearest=t;
       }
-    }`).join("\n")}
-  }`).join("\n")
+    }`,
+      )
+      .join("\n")}
+  }`,
+  )
+  .join("\n")
 
 export const glassFragmentSource = `
 precision highp float;

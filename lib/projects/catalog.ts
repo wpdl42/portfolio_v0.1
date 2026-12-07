@@ -1,14 +1,20 @@
 import type { Project, ProjectDetail } from "./types"
 
-export function getProjectDetail(project: Pick<Project, "id" | "description" | "detail">): ProjectDetail {
-  return project.detail ?? {
-    tags: [],
-    process: project.description,
-    learnings: [],
-  }
+export function getProjectDetail(
+  project: Pick<Project, "id" | "description" | "detail">,
+): ProjectDetail {
+  return (
+    project.detail ?? {
+      tags: [],
+      process: project.description,
+      learnings: [],
+    }
+  )
 }
 
-export function getProjectArtwork(project: Pick<Project, "id" | "title" | "thumbnail" | "illustration">) {
+export function getProjectArtwork(
+  project: Pick<Project, "id" | "title" | "thumbnail" | "illustration">,
+) {
   if (project.thumbnail) {
     return {
       type: "screenshot",

@@ -1,7 +1,15 @@
 "use client"
 
 import Link from "next/link"
-import { useCallback, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type TransitionEvent } from "react"
+import {
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+  type TransitionEvent,
+} from "react"
 import type { Project } from "@/lib/projects/types"
 import { getProjectDetail } from "@/lib/projects/catalog"
 import { ProjectArtwork } from "@/components/ProjectArtwork"
@@ -16,7 +24,15 @@ type DragState = {
   samples: { x: number; time: number }[]
 }
 
-export function FeaturedProjectsCarousel({ projects, expanded = false, initialProjectId }: { projects: Project[]; expanded?: boolean; initialProjectId?: number | null }) {
+export function FeaturedProjectsCarousel({
+  projects,
+  expanded = false,
+  initialProjectId,
+}: {
+  projects: Project[]
+  expanded?: boolean
+  initialProjectId?: number | null
+}) {
   const viewportRef = useRef<HTMLDivElement>(null)
   const trackRef = useRef<HTMLDivElement>(null)
   const strideRef = useRef(0)
@@ -31,7 +47,9 @@ export function FeaturedProjectsCarousel({ projects, expanded = false, initialPr
     const track = trackRef.current
     if (!track) return
 
-    track.style.transition = animate ? "transform 420ms cubic-bezier(0.22, 1, 0.36, 1)" : "none"
+    track.style.transition = animate
+      ? "transform 420ms cubic-bezier(0.22, 1, 0.36, 1)"
+      : "none"
     track.style.transform = `translate3d(${-position}px, 0, 0)`
   }, [])
 
@@ -44,11 +62,14 @@ export function FeaturedProjectsCarousel({ projects, expanded = false, initialPr
     for (const wrapper of Array.from(track.children)) {
       const card = wrapper.querySelector<HTMLElement>(".project-card")!
       const rect = card.getBoundingClientRect()
-      const hidden = !expanded && (rect.right <= bounds.left || rect.left >= bounds.right)
+      const hidden =
+        !expanded && (rect.right <= bounds.left || rect.left >= bounds.right)
       card.setAttribute("aria-hidden", hidden ? "true" : "false")
       card.setAttribute("tabindex", hidden ? "-1" : "0")
       wrapper.setAttribute("aria-hidden", hidden ? "true" : "false")
-      wrapper.querySelector(".project-visit-link")?.setAttribute("tabindex", hidden ? "-1" : "0")
+      wrapper
+        .querySelector(".project-visit-link")
+        ?.setAttribute("tabindex", hidden ? "-1" : "0")
     }
   }, [expanded])
 
@@ -64,13 +85,24 @@ export function FeaturedProjectsCarousel({ projects, expanded = false, initialPr
       const gap = parseFloat(getComputedStyle(track).gap)
       strideRef.current = card.getBoundingClientRect().width + gap
       const viewportStyle = getComputedStyle(viewport)
-      const availableWidth = viewport.clientWidth - parseFloat(viewportStyle.paddingLeft) - parseFloat(viewportStyle.paddingRight)
-      const nextLooping = !expanded && projects.length * strideRef.current - gap > availableWidth + 1
+      const availableWidth =
+        viewport.clientWidth -
+        parseFloat(viewportStyle.paddingLeft) -
+        parseFloat(viewportStyle.paddingRight)
+      const nextLooping =
+        !expanded &&
+        projects.length * strideRef.current - gap > availableWidth + 1
       if (nextLooping !== looping) {
         setLoopEnabled(nextLooping)
         return
       }
-      indexRef.current = looping ? projects.length + Math.max(0, projects.findIndex((project) => project.id === initialProjectId)) : 0
+      indexRef.current = looping
+        ? projects.length +
+          Math.max(
+            0,
+            projects.findIndex((project) => project.id === initialProjectId),
+          )
+        : 0
       moveTo(indexRef.current * strideRef.current, false)
       updateVisibleCards()
     }
@@ -95,12 +127,19 @@ export function FeaturedProjectsCarousel({ projects, expanded = false, initialPr
       delete viewport.dataset.inertia
       delete viewport.dataset.dragging
     }
-  }, [moveTo, updateVisibleCards, projects, initialProjectId, expanded, looping])
+  }, [
+    moveTo,
+    updateVisibleCards,
+    projects,
+    initialProjectId,
+    expanded,
+    looping,
+  ])
 
   function wrap(position: number) {
     const cycle = projects.length * strideRef.current
     if (!cycle) return position
-    return cycle + (((position - cycle) % cycle) + cycle) % cycle
+    return cycle + ((((position - cycle) % cycle) + cycle) % cycle)
   }
 
   function stopInertia() {
@@ -164,7 +203,9 @@ export function FeaturedProjectsCarousel({ projects, expanded = false, initialPr
 
     stopInertia()
     suppressClickRef.current = false
-    const currentPosition = -new DOMMatrixReadOnly(getComputedStyle(track).transform).m41
+    const currentPosition = -new DOMMatrixReadOnly(
+      getComputedStyle(track).transform,
+    ).m41
     track.style.transition = "none"
     dragRef.current = {
       pointerId: event.pointerId,
@@ -186,7 +227,10 @@ export function FeaturedProjectsCarousel({ projects, expanded = false, initialPr
       suppressClickRef.current = true
       event.currentTarget.dataset.dragging = "true"
       event.currentTarget.setPointerCapture(event.pointerId)
-      if (document.activeElement instanceof HTMLElement && event.currentTarget.contains(document.activeElement)) {
+      if (
+        document.activeElement instanceof HTMLElement &&
+        event.currentTarget.contains(document.activeElement)
+      ) {
         document.activeElement.blur()
       }
     }
@@ -218,7 +262,11 @@ export function FeaturedProjectsCarousel({ projects, expanded = false, initialPr
     const duration = last.time - first.time
     const velocity = duration > 0 ? (first.x - last.x) / duration : 0
 
-    if (canceled || Math.abs(velocity) < 0.25 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (
+      canceled ||
+      Math.abs(velocity) < 0.25 ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
       snapTo(drag.position)
     } else {
       startInertia(drag.position, velocity)
@@ -226,7 +274,8 @@ export function FeaturedProjectsCarousel({ projects, expanded = false, initialPr
   }
 
   function handleTransitionEnd(event: TransitionEvent<HTMLDivElement>) {
-    if (event.target !== trackRef.current || event.propertyName !== "transform") return
+    if (event.target !== trackRef.current || event.propertyName !== "transform")
+      return
     if (!looping) return
 
     const count = projects.length
@@ -241,7 +290,9 @@ export function FeaturedProjectsCarousel({ projects, expanded = false, initialPr
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return
     event.preventDefault()
     if (inertiaRef.current !== null && trackRef.current) {
-      const position = -new DOMMatrixReadOnly(getComputedStyle(trackRef.current).transform).m41
+      const position = -new DOMMatrixReadOnly(
+        getComputedStyle(trackRef.current).transform,
+      ).m41
       indexRef.current = Math.round(wrap(position) / strideRef.current)
     }
     stopInertia()
@@ -271,42 +322,72 @@ export function FeaturedProjectsCarousel({ projects, expanded = false, initialPr
       onPointerLeave={handlePointerLeave}
       onKeyDown={handleKeyDown}
     >
-      <div className="featured-track" ref={trackRef} onTransitionEnd={handleTransitionEnd}>
+      <div
+        className="featured-track"
+        ref={trackRef}
+        onTransitionEnd={handleTransitionEnd}
+      >
         {(looping ? [0, 1, 2] : [1]).flatMap((copy) =>
           projects.map((project) => (
-            <div className="project-card-wrap" key={`${copy}-${project.id}`} data-copy={copy}>
-            <Link
-              className={`project-card accent-${project.accent}`}
-              href={`/projects/${project.routeId ?? project.id}`}
+            <div
+              className="project-card-wrap"
               key={`${copy}-${project.id}`}
               data-copy={copy}
-              aria-hidden={copy !== 1}
-              aria-label={`${project.title} 상세 보기`}
-              tabIndex={copy === 1 ? 0 : -1}
-              draggable={false}
-              onDragStart={(event) => event.preventDefault()}
-              onClick={(event) => {
-                if (suppressClickRef.current && event.detail !== 0) {
-                  event.preventDefault()
-                  event.stopPropagation()
-                  cancelExploreDetail(event.currentTarget.pathname)
-                  suppressClickRef.current = false
-                }
-              }}
             >
-              <div className="project-preview">
-                <span>{String(project.id).padStart(2, "0")}</span>
-                <ProjectArtwork project={project} />
-              </div>
-              <div className="project-body">
-                <div className="project-card-meta"><span>{project.category}</span><span>{project.period.split(" —")[0]}</span></div>
-                <h3>{project.title}</h3>
-                <p className="project-description">{project.description}</p>
-                <div className="project-card-tags">{getProjectDetail(project).tags.map((tag) => <span key={tag}>{tag}</span>)}</div>
-                <span className="orb-card-arrow" aria-hidden="true">→</span>
-              </div>
-            </Link>
-            {project.link && <a className="project-visit-link" href={project.link} target="_blank" rel="noreferrer" tabIndex={copy === 1 ? 0 : -1} draggable={false} onDragStart={event=>event.preventDefault()} onPointerDown={event=>event.stopPropagation()}>사이트 방문 ↗</a>}
+              <Link
+                className={`project-card accent-${project.accent}`}
+                href={`/projects/${project.routeId ?? project.id}`}
+                key={`${copy}-${project.id}`}
+                data-copy={copy}
+                aria-hidden={copy !== 1}
+                aria-label={`${project.title} 상세 보기`}
+                tabIndex={copy === 1 ? 0 : -1}
+                draggable={false}
+                onDragStart={(event) => event.preventDefault()}
+                onClick={(event) => {
+                  if (suppressClickRef.current && event.detail !== 0) {
+                    event.preventDefault()
+                    event.stopPropagation()
+                    cancelExploreDetail(event.currentTarget.pathname)
+                    suppressClickRef.current = false
+                  }
+                }}
+              >
+                <div className="project-preview">
+                  <span>{String(project.id).padStart(2, "0")}</span>
+                  <ProjectArtwork project={project} />
+                </div>
+                <div className="project-body">
+                  <div className="project-card-meta">
+                    <span>{project.category}</span>
+                    <span>{project.period.split(" —")[0]}</span>
+                  </div>
+                  <h3>{project.title}</h3>
+                  <p className="project-description">{project.description}</p>
+                  <div className="project-card-tags">
+                    {getProjectDetail(project).tags.map((tag) => (
+                      <span key={tag}>{tag}</span>
+                    ))}
+                  </div>
+                  <span className="orb-card-arrow" aria-hidden="true">
+                    →
+                  </span>
+                </div>
+              </Link>
+              {project.link && (
+                <a
+                  className="project-visit-link"
+                  href={project.link}
+                  target="_blank"
+                  rel="noreferrer"
+                  tabIndex={copy === 1 ? 0 : -1}
+                  draggable={false}
+                  onDragStart={(event) => event.preventDefault()}
+                  onPointerDown={(event) => event.stopPropagation()}
+                >
+                  사이트 방문 ↗
+                </a>
+              )}
             </div>
           )),
         )}
